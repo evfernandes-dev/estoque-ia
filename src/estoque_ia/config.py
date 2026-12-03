@@ -2,8 +2,6 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from dotenv import load_dotenv
-
 
 @dataclass(frozen=True)
 class Config:
@@ -14,9 +12,7 @@ class Config:
 
 
 def carregar_config() -> Config:
-    """Lê o .env uma vez; variável de ambiente já definida tem prioridade."""
-    load_dotenv()
-
+    """Lê as configurações direto das variáveis de ambiente."""
     # Caminho relativo é resolvido a partir da pasta onde o comando rodou.
     db_path = Path(os.environ.get("ESTOQUE_DB_PATH", "data/estoque.db"))
 
