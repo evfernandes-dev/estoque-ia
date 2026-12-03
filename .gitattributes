@@ -1,4 +1,2 @@
 * text=auto eol=lf
-*.png binary
-*.gif binary
 *.db binary
