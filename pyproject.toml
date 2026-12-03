@@ -19,7 +19,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 ]
-dependencies = ["fastapi", "uvicorn[standard]", "python-dotenv"]
+dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/evfernandes-dev/estoque-ia"
@@ -27,7 +27,7 @@ Repository = "https://github.com/evfernandes-dev/estoque-ia"
 Issues = "https://github.com/evfernandes-dev/estoque-ia/issues"
 
 [project.optional-dependencies]
-dev = ["pytest", "httpx", "ruff"]
+dev = ["pytest", "ruff"]
 
 [project.scripts]
 estoque-ia = "estoque_ia.cli:main"
