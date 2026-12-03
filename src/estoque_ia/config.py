@@ -21,9 +21,9 @@ def carregar_config() -> Config:
     # Caminho relativo é resolvido a partir da pasta onde o comando rodou.
     db_path = Path(os.environ.get("ESTOQUE_DB_PATH", "data/estoque.db"))
 
-    modelo = os.environ.get("OLLAMA_MODEL", "llama3.2:1b").strip()
+    modelo = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b").strip()
     if not modelo:
-        modelo = "llama3.2:1b"
+        modelo = "qwen2.5:3b"
 
     ollama_base_url = (
         os.environ.get(
