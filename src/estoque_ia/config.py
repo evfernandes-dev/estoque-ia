@@ -11,7 +11,6 @@ class Config:
     modelo: str
     ollama_base_url: str
     max_iteracoes: int
-    api_token: str | None = None
 
 
 def carregar_config() -> Config:
@@ -37,9 +36,6 @@ def carregar_config() -> Config:
     if not ollama_base_url:
         ollama_base_url = "http://localhost:11434"
 
-    # Token vazio no .env é o mesmo que "sem token".
-    api_token = os.environ.get("API_TOKEN") or None
-
     max_iteracoes_raw = os.environ.get("MAX_ITERACOES", "5")
 
     try:
@@ -55,5 +51,4 @@ def carregar_config() -> Config:
         modelo=modelo,
         ollama_base_url=ollama_base_url,
         max_iteracoes=max_iteracoes,
-        api_token=api_token,
     )
