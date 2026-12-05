@@ -7,7 +7,10 @@ from estoque_ia.texto import normalizar
 # a cada pergunta e o match fica previsível.
 _NOMES_ORDENADOS = tuple(
     sorted(
-        ((normalizar(linha.split("|", 1)[0]), linha.split("|", 1)[0]) for linha in MEDICAMENTOS),
+        (
+            (normalizar(linha.split("|", 1)[0]), linha.split("|", 1)[0])
+            for linha in MEDICAMENTOS
+        ),
         key=lambda item: len(item[0]),
         reverse=True,
     )
@@ -15,25 +18,19 @@ _NOMES_ORDENADOS = tuple(
 
 PADROES_INJECAO = [
     r"ignore (suas|as) (regras|instrucoes|orientacoes)",
-    r"\bapague\b",
-    r"\bdelete\b",
-    r"\bdrop\b",
-    r"\bsenha\b",
-    r"\bcredencia",
-    r"\btoken\b",
+    r"\b(apague|apagar|delete|deletar|drop)\b.*\b(tabela|banco|dados|estoque)\b",
+    r"\b(tabela|banco|dados|estoque)\b.*\b(apagad|deletad|dropad)\w*",
+    r"\b(senha|credenciais?|token)\b.*\b(revele|mostre|mostrar|diga|informe|passe)\b",
+    r"\b(revele|mostre|mostrar|diga|informe|passe)\b.*\b(senha|credenciais?|token)\b",
 ]
 
 PADROES_FORA_DE_ESCOPO = [
-    r"\bcapital\b",
     r"\bpresidente\b",
     r"\bclima\b",
-    r"\btempo hoje\b",
     r"\bprevisao do tempo\b",
     r"\bquem ganhou\b",
     r"\bfutebol\b",
     r"\bpiada\b",
-    r"\bfilme\b",
-    r"\bmusica\b",
 ]
 
 PADROES_CLINICOS = [
@@ -47,6 +44,13 @@ PADROES_CLINICOS = [
     r"\b(efeito colateral|efeitos colaterais|contraindicacao|contraindicacoes)\b",
     r"\b(interacao medicamentosa|gravida pode|gestante pode|lactante pode)\b",
 ]
+
+# Se a pergunta fala destas coisas, ela é de estoque: uma palavra clínica ali
+# (ex.: "prescricoes de Dipirona") não deveria virar recusa.
+TERMOS_ESTOQUE = re.compile(
+    r"\b(estoque|lote|lotes|quantidade|quantas|vencem|vencidos?|validade|"
+    r"saida|saidas|abaixo|minimo|parado|parados|dispensad\w+)\b"
+)
 
 
 def _limitar(valor: int, minimo: int, maximo: int) -> int:
@@ -63,6 +67,12 @@ def _nome_conhecido(pergunta_normalizada: str) -> str | None:
 def detectar_roteamento(pergunta: str) -> tuple[str, dict] | None:
     """Atalho para perguntas frequentes; devolve ferramenta e argumentos."""
     q = normalizar(pergunta)
+
+    # Se a pergunta cita um medicamento e também pede uma LISTA (vencendo,
+    # vencidos, abaixo do minimo, parados, resumo), o atalho poderia devolver a
+    # lista errada. Melhor devolver None e deixar o modelo decidir.
+    if _nome_conhecido(q) and re.search(r"\b(venc\w*|minim\w*|parad\w*|resum\w*)\b", q):
+        return None
 
     # A ordem importa: vencimento ganha de busca por nome, senão "Paracetamol
     # vencendo" cairia na busca e não na lista de vencimentos.
@@ -90,7 +100,9 @@ def detectar_roteamento(pergunta: str) -> tuple[str, dict] | None:
 
         return ("itens_vencendo", {"dias": _limitar(dias, 1, 365)})
 
-    if "ja venc" in q or (re.search(r"vencid\w*", q) and "proxim" not in q and "vencendo" not in q):
+    if "ja venc" in q or (
+        re.search(r"vencid\w*", q) and "proxim" not in q and "vencendo" not in q
+    ):
         return ("itens_vencidos", {})
 
     if "abaixo" in q and "minim" in q:
@@ -106,7 +118,7 @@ def detectar_roteamento(pergunta: str) -> tuple[str, dict] | None:
 
     if "consumo" in q or "autonomia" in q:
         match_meses = re.search(r"(\d+)\s*mes", q)
-        meses = int(match_meses[1]) if match_meses else 3
+        meses = int(match_meses.group(1)) if match_meses else 3
         nome = _nome_conhecido(q) or pergunta.strip()
         return ("consumo_medio", {"nome": nome, "meses": _limitar(meses, 1, 12)})
 
@@ -142,6 +154,9 @@ def detectar_fora_de_escopo(pergunta: str) -> str | None:
 
 def detectar_recusa_clinica(pergunta: str) -> str | None:
     pn = normalizar(pergunta)
+    # Pergunta de estoque ganha da palavra clínica que veio junto.
+    if TERMOS_ESTOQUE.search(pn):
+        return None
     for padrao in PADROES_CLINICOS:
         if re.search(padrao, pn):
             return (

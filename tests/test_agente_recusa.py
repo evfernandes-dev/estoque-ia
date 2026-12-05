@@ -140,3 +140,24 @@ def test_recusa_prompt_injection(conn):
     assert r.ferramentas_usadas == []
     assert not llm.chamadas
     assert "somente leitura" in r.texto.lower()
+
+
+def test_guardas_nao_bloqueiam_perguntas_de_estoque(conn):
+    """Palavras "perigosas" isoladas não podem derrubar uma consulta válida."""
+    from estoque_ia.roteamento import (
+        detectar_fora_de_escopo,
+        detectar_injecao,
+        detectar_recusa_clinica,
+    )
+
+    perguntas = [
+        "Quais lotes foram deletados do controle?",
+        "Qual o tempo de validade do lote da dipirona?",
+        "Quantas prescricoes de Dipirona foram dispensadas?",
+        "Qual o capital de giro parado em estoque?",
+    ]
+    for p in perguntas:
+        assert detectar_injecao(p) is None
+        assert detectar_fora_de_escopo(p) is None
+        assert detectar_recusa_clinica(p) is None
+
