@@ -155,35 +155,49 @@ def test_esquemas_e_executores_coerentes():
 
 
 def test_executar_ferramenta_todas(conn):
+    chaves = {
+        "buscar_medicamento": "medicamentos",
+        "itens_vencendo": "itens",
+        "itens_vencidos": "itens",
+        "abaixo_do_minimo": "itens",
+        "consumo_medio": "encontrado",
+        "sem_saida": "itens",
+        "resumo_estoque": "total_lotes",
+    }
     for nome in EXECUTORES:
         if nome == "buscar_medicamento":
-            executar_ferramenta(
+            saida = executar_ferramenta(
                 conn,
                 nome,
                 {"nome": "dipirona"},
                 hoje=date(2026, 6, 15),
             )
         elif nome in ["itens_vencendo", "sem_saida"]:
-            executar_ferramenta(
+            saida = executar_ferramenta(
                 conn,
                 nome,
                 {"dias": 30},
                 hoje=date(2026, 6, 15),
             )
         elif nome == "consumo_medio":
-            executar_ferramenta(
+            saida = executar_ferramenta(
                 conn,
                 nome,
                 {"nome": "Losartana", "meses": 3},
                 hoje=date(2026, 6, 15),
             )
         else:
-            executar_ferramenta(
+            saida = executar_ferramenta(
                 conn,
                 nome,
                 {},
                 hoje=date(2026, 6, 15),
             )
+        # O retorno precisa ser JSON de verdade com a chave principal da
+        # ferramenta, senão o teste passaria mesmo se tudo devolvesse {}.
+        dados = json.loads(saida)
+        assert isinstance(dados, dict)
+        assert chaves[nome] in dados
 
 
 def test_criar_agente_sem_banco(tmp_path):
