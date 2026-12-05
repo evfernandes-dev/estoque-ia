@@ -15,11 +15,27 @@ def _hoje(h: date | None = None) -> date:
     return h
 
 
-def buscar_medicamento(conn: sqlite3.Connection, nome: str, hoje: date | None = None) -> dict:
+def _estoque_utilizavel(cur: sqlite3.Cursor, med_id: int, hoje: date) -> int:
+    """Soma só os lotes que ainda podem ser dispensados (nao vencidos).
+
+    É a mesma conta usada por buscar_medicamento, consumo_medio e sem_saida,
+    para que "estoque atual" signifique uma coisa só no projeto inteiro.
+    """
+    cur.execute(
+        "SELECT COALESCE(SUM(quantidade), 0) as total FROM lotes "
+        "WHERE medicamento_id = ? AND validade >= ?",
+        (med_id, hoje.isoformat()),
+    )
+    return cur.fetchone()["total"]
+
+
+def buscar_medicamento(
+    conn: sqlite3.Connection, nome: str, hoje: date | None = None
+) -> dict:
     """Busca por nome sem diferenciar acento ou maiúscula e devolve até 5 itens.
 
-    O estoque atual é a soma dos lotes e inclui lotes vencidos, igual ao
-    restante do projeto.
+    O estoque atual usa só lotes ainda válidos (_estoque_utilizavel), então ele
+    bate com as demais ferramentas.
     """
     hoje = _hoje(hoje)
     if nome is None or str(nome).strip() == "":
@@ -28,7 +44,9 @@ def buscar_medicamento(conn: sqlite3.Connection, nome: str, hoje: date | None = 
         raise ErroFerramenta("Nome do medicamento deve ser um texto")
     alvo = normalizar(nome)
     cur = conn.cursor()
-    cur.execute("SELECT id, nome, concentracao, categoria, estoque_minimo FROM medicamentos")
+    cur.execute(
+        "SELECT id, nome, concentracao, categoria, estoque_minimo FROM medicamentos"
+    )
     candidatos = []
     for row in cur.fetchall():
         # A comparação é feita em Python porque o SQLite não ignora acentos.
@@ -39,13 +57,10 @@ def buscar_medicamento(conn: sqlite3.Connection, nome: str, hoje: date | None = 
     resultado_meds = []
     for med in candidatos:
         med_id = med["id"]
-        # COALESCE garante zero para medicamento sem nenhum lote.
-        cur.execute(
-            "SELECT COALESCE(SUM(quantidade), 0) as total FROM lotes WHERE medicamento_id = ?",
-            (med_id,),
+        estoque_atual = _estoque_utilizavel(cur, med_id, hoje)
+        situacao = (
+            "abaixo do minimo" if estoque_atual < med["estoque_minimo"] else "adequado"
         )
-        estoque_atual = cur.fetchone()["total"]
-        situacao = "abaixo do minimo" if estoque_atual < med["estoque_minimo"] else "adequado"
         cur.execute(
             "SELECT numero_lote, quantidade, validade FROM lotes "
             "WHERE medicamento_id = ? ORDER BY validade",
@@ -84,7 +99,9 @@ def buscar_medicamento(conn: sqlite3.Connection, nome: str, hoje: date | None = 
     }
 
 
-def itens_vencendo(conn: sqlite3.Connection, dias: int = 30, hoje: date | None = None) -> dict:
+def itens_vencendo(
+    conn: sqlite3.Connection, dias: int = 30, hoje: date | None = None
+) -> dict:
     """Lotes com estoque que vencem entre hoje e hoje + dias."""
     hoje = _hoje(hoje)
     if not isinstance(dias, int) or isinstance(dias, bool) or dias < 1 or dias > 365:
@@ -152,19 +169,21 @@ def itens_vencidos(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
     return {"total_lotes": len(itens), "itens": itens}
 
 
-def abaixo_do_minimo(conn: sqlite3.Connection) -> dict:
-    """Medicamentos cuja soma dos lotes ficou abaixo do estoque mínimo."""
+def abaixo_do_minimo(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
+    """Medicamentos cujo estoque válido ficou abaixo do estoque mínimo."""
+    hoje = _hoje(hoje)
     cur = conn.cursor()
     cur.execute(
         """
         SELECT m.nome as medicamento, m.concentracao, m.estoque_minimo,
                COALESCE(SUM(l.quantidade), 0) as estoque_atual
         FROM medicamentos m
-        LEFT JOIN lotes l ON l.medicamento_id = m.id
+        LEFT JOIN lotes l ON l.medicamento_id = m.id AND l.validade >= ?
         GROUP BY m.id
-        HAVING estoque_atual < m.estoque_minimo
-        ORDER BY (m.estoque_minimo - estoque_atual) DESC, m.nome ASC
-        """
+        HAVING COALESCE(SUM(l.quantidade), 0) < m.estoque_minimo
+        ORDER BY (m.estoque_minimo - COALESCE(SUM(l.quantidade), 0)) DESC, m.nome ASC
+        """,
+        (hoje.isoformat(),),
     )
     itens = []
     for row in cur.fetchall():
@@ -226,7 +245,9 @@ def consumo_medio(
     }
 
 
-def sem_saida(conn: sqlite3.Connection, dias: int = 90, hoje: date | None = None) -> dict:
+def sem_saida(
+    conn: sqlite3.Connection, dias: int = 90, hoje: date | None = None
+) -> dict:
     """Medicamentos com estoque e sem nenhuma saída no período."""
     hoje = _hoje(hoje)
     if not isinstance(dias, int) or isinstance(dias, bool) or dias < 1 or dias > 365:
@@ -236,23 +257,32 @@ def sem_saida(conn: sqlite3.Connection, dias: int = 90, hoje: date | None = None
     cur.execute(
         """
         SELECT m.id, m.nome as medicamento,
-               COALESCE(
-                   (SELECT SUM(l2.quantidade) FROM lotes l2 WHERE l2.medicamento_id = m.id),
-                   0
-               ) as estoque_atual,
                (
                    SELECT MAX(data)
                    FROM movimentacoes mv
                    WHERE mv.medicamento_id = m.id AND mv.tipo = 'saida'
-               ) as ultima_saida
+               ) as ultima_saida,
+               (
+                   SELECT MAX(data)
+                   FROM movimentacoes mv
+                   WHERE mv.medicamento_id = m.id AND mv.tipo = 'entrada'
+               ) as ultima_entrada
         FROM medicamentos m
         """,
     )
     itens = []
     for row in cur.fetchall():
-        if row["estoque_atual"] <= 0:
+        # Lote vencido não conta como estoque disponível para dispensar.
+        estoque_atual = _estoque_utilizavel(cur, row["id"], hoje)
+        if estoque_atual <= 0:
             continue
         ultima_saida = row["ultima_saida"]
+        ultima_entrada = row["ultima_entrada"]
+        # Se chegou lote novo depois da última saída, o item não está "parado".
+        if ultima_entrada is not None and (
+            ultima_saida is None or ultima_entrada > ultima_saida
+        ):
+            continue
         if ultima_saida is not None:
             ultima_d = date.fromisoformat(ultima_saida)
             if ultima_d >= data_limite:
@@ -263,7 +293,7 @@ def sem_saida(conn: sqlite3.Connection, dias: int = 90, hoje: date | None = None
         itens.append(
             {
                 "medicamento": row["medicamento"],
-                "estoque_atual": row["estoque_atual"],
+                "estoque_atual": estoque_atual,
                 "ultima_saida": ultima_saida,
                 "dias_sem_saida": dias_sem_saida,
             }
@@ -278,9 +308,10 @@ def resumo_estoque(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
     cur = conn.cursor()
     cur.execute("SELECT COUNT(*) as c FROM medicamentos")
     total_medicamentos = cur.fetchone()["c"]
-    cur.execute("SELECT COUNT(*) as c FROM lotes")
+    # Só lotes que ainda têm quantidade contam, igual às demais listas.
+    cur.execute("SELECT COUNT(*) as c FROM lotes WHERE quantidade > 0")
     total_lotes = cur.fetchone()["c"]
-    abaix = abaixo_do_minimo(conn)
+    abaix = abaixo_do_minimo(conn, hoje=hoje)
     venc = itens_vencendo(conn, dias=30, hoje=hoje)
     vencidos = itens_vencidos(conn, hoje=hoje)
     sem = sem_saida(conn, dias=90, hoje=hoje)

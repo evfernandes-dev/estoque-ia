@@ -1,5 +1,6 @@
 import json
-from datetime import date
+import sqlite3
+from datetime import date, timedelta
 
 from estoque_ia.db import conectar, criar_schema
 from estoque_ia.ferramentas import (
@@ -174,7 +175,8 @@ def test_sem_saida_validacao(conn):
 def test_resumo_estoque(conn):
     r = resumo_estoque(conn, hoje=HOJE)
     assert r["total_medicamentos"] == 30
-    assert r["abaixo_do_minimo"] == 3
+    # 3 plantados pelo seed + Ibuprofeno e Nistatina, que so tem lote vencido.
+    assert r["abaixo_do_minimo"] == 5
     assert r["lotes_vencendo_30_dias"] == 4
     assert r["lotes_vencidos"] == 2
     assert r["sem_saida_90_dias"] == 3
@@ -192,6 +194,67 @@ def test_somente_leitura_json(conn, tmp_path):
     r = f.resumo_estoque(c3, hoje=HOJE)
     assert json.dumps(r)
     c3.close()
+
+
+def test_banco_somente_leitura_recusa_escrita(tmp_path):
+    db = tmp_path / "ro.db"
+    c2 = conectar(db)
+    criar_schema(c2)
+    popular(c2, HOJE)
+    c2.close()
+
+    c3 = conectar(db, somente_leitura=True)
+    try:
+        # O bloqueio vem do driver (mode=ro), não do código da ferramenta.
+        try:
+            c3.execute("UPDATE medicamentos SET estoque_minimo = 0")
+            raise AssertionError
+        except sqlite3.OperationalError:
+            pass
+        # E a leitura continua funcionando.
+        assert resumo_estoque(c3, hoje=HOJE)["total_medicamentos"] == 30
+    finally:
+        c3.close()
+
+
+def test_estoque_atual_ignora_lote_vencido(conn):
+    # Ibuprofeno só tem lote vencido: o estoque utilizável deve ser zero.
+    r = buscar_medicamento(conn, "Ibuprofeno", hoje=HOJE)
+    med = r["medicamentos"][0]
+    assert med["estoque_atual"] == 0
+    assert med["situacao"] == "abaixo do minimo"
+    assert med["lotes"][0]["quantidade"] > 0
+
+
+def test_abaixo_do_minimo_exclui_quem_esta_no_limite(conn):
+    nomes = {i["medicamento"] for i in abaixo_do_minimo(conn, hoje=HOJE)["itens"]}
+    # Os 3 plantados pelo seed.
+    assert {"Dipirona", "Amoxicilina", "Insulina NPH"} <= nomes
+    # Itens cujo estoque util é só o lote vencido tambem entram na conta.
+    assert {"Ibuprofeno", "Nistatina"} <= nomes
+    # Ja quem tem lote valido cobrindo o minimo fica de fora.
+    assert "Paracetamol" not in nomes
+    for i in abaixo_do_minimo(conn, hoje=HOJE)["itens"]:
+        assert i["estoque_atual"] < i["estoque_minimo"]
+
+
+def test_sem_saida_ignora_quem_recebeu_lote_depois_da_ultima_saida(conn):
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM medicamentos WHERE nome = 'Albendazol'")
+    med_id = cur.fetchone()["id"]
+    cur.execute("DELETE FROM movimentacoes WHERE medicamento_id = ?", (med_id,))
+    cur.execute(
+        "INSERT INTO movimentacoes(medicamento_id,tipo,quantidade,data) VALUES(?,?,?,?)",
+        (med_id, "saida", 5, (HOJE - timedelta(days=200)).isoformat()),
+    )
+    cur.execute(
+        "INSERT INTO movimentacoes(medicamento_id,tipo,quantidade,data) VALUES(?,?,?,?)",
+        (med_id, "entrada", 50, (HOJE - timedelta(days=10)).isoformat()),
+    )
+    conn.commit()
+
+    nomes = [i["medicamento"] for i in sem_saida(conn, dias=90, hoje=HOJE)["itens"]]
+    assert "Albendazol" not in nomes
 
 
 def test_hoje_padrao_nao_erro(conn):
