@@ -180,7 +180,9 @@ def executar_ferramenta(
             raise ferramentas.ErroFerramenta("Argumento desconhecido")
 
     kwargs = dict(argumentos)
-    if "hoje" in sig.parameters:
+    # Só repassa a data quando o modelo não mandou uma (o modelo não deve
+    # conseguir escolher "hoje").
+    if "hoje" in sig.parameters and "hoje" not in kwargs:
         kwargs["hoje"] = hoje
 
     try:
