@@ -194,15 +194,17 @@ class Aplicativo:
             anchor="w",
         ).pack(fill="x", padx=14, pady=(16, 6))
 
-        for ferramenta in FERRAMENTAS:
+        grade = tk.Frame(lado, bg=CORES["painel"])
+        grade.pack(fill="x", padx=10)
+        for indice, ferramenta in enumerate(FERRAMENTAS):
             tk.Label(
-                lado,
+                grade,
                 text=ferramenta["name"],
                 bg=CORES["painel"],
                 fg=CORES["texto"],
-                font=("Segoe UI", 9),
+                font=("Consolas", 8),
                 anchor="w",
-            ).pack(fill="x", padx=14, pady=1)
+            ).grid(row=indice // 2, column=indice % 2, sticky="w", padx=2, pady=1)
 
     def _area_chat(self, corpo: tk.Frame) -> None:
         quadro = tk.Frame(
