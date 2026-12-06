@@ -3,7 +3,7 @@ import sys
 
 from estoque_ia.agente import ErroClienteLLM, criar_agente
 from estoque_ia.config import carregar_config
-from estoque_ia.esquemas import FERRAMENTAS_SCHEMA
+from estoque_ia.ferramentas import FERRAMENTAS
 
 ERRO_OLLAMA = "Erro ao consultar o Ollama. Verifique se ele está em execução."
 
@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "ferramentas":
         # Esse comando não precisa de banco nem de Ollama; serve de documentação.
-        for ferramenta in FERRAMENTAS_SCHEMA:
+        for ferramenta in FERRAMENTAS:
             nome = ferramenta["name"]
             descricao = ferramenta.get("description", "")
             print(f"- {nome}: {descricao}")
