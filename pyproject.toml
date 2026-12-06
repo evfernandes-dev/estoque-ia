@@ -18,6 +18,9 @@ dev = ["pytest"]
 [project.scripts]
 estoque-ia = "estoque_ia.cli:main"
 
+[project.gui-scripts]
+estoque-ia-gui = "estoque_ia.gui:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

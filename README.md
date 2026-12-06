@@ -22,7 +22,11 @@ pip install -e ".[dev]"
 python -m estoque_ia.seed --force
 estoque-ia perguntar "O que vence nos próximos 30 dias?"
 estoque-ia chat
+estoque-ia-gui
 ```
+
+`estoque-ia-gui` abre a mesma conversa numa janela Tkinter, com atalhos de
+pergunta e o tempo de cada resposta.
 
 ## Como funciona
 
@@ -76,6 +80,7 @@ src/estoque_ia/
 ├── avaliacao.py    9 casos medidos no modelo real
 ├── ferramentas.py  contrato, SQL e validação
 ├── rag.py          3 documentos, embeddings e busca por cosseno
+├── gui.py          janela Tkinter (chat + atalhos)
 ├── cli.py
 ├── config.py · db.py · seed.py
 ```
