@@ -10,8 +10,9 @@ mudança de prompt ou de modelo piorou a qualidade.
 import argparse
 import json
 import time
+from datetime import datetime
 
-from estoque_ia.agente import criar_agente
+from estoque_ia.agente import VERSAO_PROMPT, criar_agente
 from estoque_ia.config import carregar_config
 from estoque_ia.ferramentas import normalizar
 
@@ -121,6 +122,17 @@ CASOS = [
 ]
 
 
+def metadados(config, modelo: str) -> dict:
+    """Identifica a execução: sem isso não dá para comparar duas rodadas."""
+    return {
+        "modelo": modelo,
+        "temperatura": config.temperatura,
+        "versao_prompt": VERSAO_PROMPT,
+        "data": datetime.now().isoformat(timespec="seconds"),
+        "casos": len(CASOS),
+    }
+
+
 def pontuar(caso: dict, resposta) -> dict:
     """Compara a resposta com o esperado; não chama modelo nem banco."""
     usadas = [chamada.nome for chamada in resposta.ferramentas_usadas]
@@ -176,6 +188,12 @@ def main(argv: list[str] | None = None) -> int:
     agente = criar_agente(config)
     if args.modelo:
         agente.modelo = args.modelo.strip()
+
+    dados_execucao = metadados(config, agente.modelo)
+    print(
+        f"modelo {dados_execucao['modelo']} | temperatura {dados_execucao['temperatura']} "
+        f"| prompt {dados_execucao['versao_prompt']} | {dados_execucao['casos']} casos"
+    )
 
     resultados = []
     for caso in CASOS:

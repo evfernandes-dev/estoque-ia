@@ -1,6 +1,9 @@
+from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
 
-from estoque_ia.avaliacao import CASOS, executar_caso, pontuar
+from estoque_ia.avaliacao import CASOS, executar_caso, metadados, pontuar
+from estoque_ia.config import Config
 from estoque_ia.ferramentas import EXECUTORES
 
 
@@ -58,6 +61,24 @@ def test_casos_apontam_para_ferramentas_reais():
 
     assert esperadas <= set(EXECUTORES)
     assert len(CASOS) >= 6
+
+
+def test_metadados_identificam_a_execucao():
+    config = Config(
+        db_path=Path("x.db"),
+        modelo="m",
+        ollama_base_url="http://localhost:11434",
+        max_iteracoes=5,
+        temperatura=0.7,
+    )
+
+    dados = metadados(config, "qwen2.5:3b")
+
+    assert dados["modelo"] == "qwen2.5:3b"
+    assert dados["temperatura"] == 0.7
+    assert dados["versao_prompt"]
+    assert dados["casos"] == 20
+    datetime.fromisoformat(dados["data"])
 
 
 def test_erro_do_modelo_vira_falha_do_caso():
