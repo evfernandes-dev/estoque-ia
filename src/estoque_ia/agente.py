@@ -10,7 +10,7 @@ O modelo nunca recebe o banco, só o JSON das ferramentas.
 import json
 import sqlite3
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, Protocol
@@ -48,6 +48,7 @@ class Resposta:
     iteracoes: int
     incompleta: bool = False
     duracao_ms: float = 0.0
+    trace: list[dict] = field(default_factory=list)
 
 
 class ClienteLLM(Protocol):
@@ -227,6 +228,7 @@ class Agente:
         mensagem: dict,
         messages: list[dict],
         usadas: list[ChamadaFerramenta],
+        registro: list[dict],
     ) -> None:
         messages.append(mensagem)
 
@@ -242,7 +244,18 @@ class Agente:
                 except json.JSONDecodeError:
                     argumentos = {}
 
+            inicio = time.perf_counter()
             resultado, dados, erro = self._executar_chamada(nome, argumentos)
+            ms = (time.perf_counter() - inicio) * 1000
+
+            registro.append(
+                {
+                    "ferramenta": nome,
+                    "argumentos": argumentos,
+                    "erro": erro,
+                    "ms": round(ms, 1),
+                }
+            )
             usadas.append(
                 ChamadaFerramenta(nome=nome, argumentos=argumentos, erro=erro, resultado=dados)
             )
@@ -259,9 +272,11 @@ class Agente:
 
         messages = [{"role": "user", "content": pergunta_limpa}]
         ferramentas_usadas: list[ChamadaFerramenta] = []
+        trace: list[dict] = []
         inicio = time.perf_counter()
 
         for iteracao in range(self.max_iteracoes):
+            inicio_modelo = time.perf_counter()
             resposta = self.cliente.criar_mensagem(
                 model=self.modelo,
                 system=montar_prompt_sistema(self.hoje),
@@ -269,11 +284,27 @@ class Agente:
                 tools=FERRAMENTAS,
                 max_tokens=self.max_tokens,
             )
+            ms_modelo = (time.perf_counter() - inicio_modelo) * 1000
 
             mensagem = resposta.get("message", {}) if isinstance(resposta, dict) else {}
+            item = {
+                "iteracao": iteracao + 1,
+                "ms_modelo": round(ms_modelo, 1),
+                "ferramentas": [],
+            }
+            tokens_prompt = resposta.get("prompt_eval_count") if isinstance(resposta, dict) else None
+            tokens_resposta = resposta.get("eval_count") if isinstance(resposta, dict) else None
+            if tokens_prompt is not None or tokens_resposta is not None:
+                item["tokens"] = {
+                    "prompt": tokens_prompt or 0,
+                    "resposta": tokens_resposta or 0,
+                }
+            trace.append(item)
 
             if mensagem.get("tool_calls"):
-                self._processar_chamadas(mensagem, messages, ferramentas_usadas)
+                self._processar_chamadas(
+                    mensagem, messages, ferramentas_usadas, item["ferramentas"]
+                )
                 continue
 
             texto_final = str(mensagem.get("content") or "").strip()
@@ -285,6 +316,7 @@ class Agente:
                 ferramentas_usadas=ferramentas_usadas,
                 iteracoes=iteracao + 1,
                 duracao_ms=(time.perf_counter() - inicio) * 1000,
+                trace=trace,
             )
 
         return Resposta(
@@ -293,6 +325,7 @@ class Agente:
             iteracoes=self.max_iteracoes,
             incompleta=True,
             duracao_ms=(time.perf_counter() - inicio) * 1000,
+            trace=trace,
         )
 
 
