@@ -67,3 +67,21 @@ def test_timeout_invalido_gera_valueerror(monkeypatch):
         raise AssertionError("Deveria ter gerado ValueError")
     except ValueError as exc:
         assert "OLLAMA_TIMEOUT" in str(exc)
+
+
+def test_temperatura_padrao_e_sobrescrita(monkeypatch):
+    monkeypatch.delenv("OLLAMA_TEMPERATURE", raising=False)
+    assert carregar_config().temperatura == 0.0
+
+    monkeypatch.setenv("OLLAMA_TEMPERATURE", "0.7")
+    assert carregar_config().temperatura == 0.7
+
+
+def test_temperatura_fora_da_faixa_gera_valueerror(monkeypatch):
+    monkeypatch.setenv("OLLAMA_TEMPERATURE", "3")
+
+    try:
+        carregar_config()
+        raise AssertionError("Deveria ter gerado ValueError")
+    except ValueError as exc:
+        assert "entre 0 e 2" in str(exc).lower()
