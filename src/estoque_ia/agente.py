@@ -178,6 +178,24 @@ def montar_prompt_sistema(hoje: date) -> str:
     )
 
 
+def formatar_trace(trace: list[dict]) -> list[str]:
+    """Transforma o trace em linhas legíveis, uma por iteração."""
+    linhas = []
+    for item in trace:
+        partes = [f"[{item.get('iteracao', '?')}] modelo {item.get('ms_modelo', 0) / 1000:.1f}s"]
+        tokens = item.get("tokens") or {}
+        if tokens:
+            partes.append(f"{tokens.get('prompt', 0)}p/{tokens.get('resposta', 0)}r")
+        for ferramenta in item.get("ferramentas") or []:
+            nome = ferramenta.get("ferramenta", "?")
+            argumentos = ferramenta.get("argumentos") or {}
+            sufixo = ", ".join(f"{chave}={valor}" for chave, valor in argumentos.items())
+            chamada = f"{nome}({sufixo})" if sufixo else nome
+            partes.append(f"{chamada} {ferramenta.get('ms', 0) / 1000:.1f}s")
+        linhas.append(" | ".join(partes))
+    return linhas
+
+
 def _decodificar_json(texto: str) -> Any:
     try:
         return json.loads(texto)

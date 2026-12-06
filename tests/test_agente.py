@@ -3,7 +3,13 @@ from datetime import date
 
 import pytest
 
-from estoque_ia.agente import Agente, ClienteOllama, ErroAgente, criar_agente
+from estoque_ia.agente import (
+    Agente,
+    ClienteOllama,
+    ErroAgente,
+    criar_agente,
+    formatar_trace,
+)
 from estoque_ia.config import Config
 from estoque_ia.db import conectar, criar_schema
 from estoque_ia.ferramentas import (
@@ -361,3 +367,47 @@ def test_cliente_ollama_chamadas(monkeypatch):
     assert payload["messages"][0]["role"] == "system"
     assert payload["messages"][1]["role"] == "user"
     assert payload["tools"][0]["function"]["name"] == FERRAMENTAS[0]["name"]
+
+
+def test_trace_registra_iteracao_e_ferramenta(conn):
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("itens_vencendo", {"dias": 30}),
+            resposta_texto("Vencem 4"),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("O que vence?")
+
+    assert len(r.trace) == 2
+    assert r.trace[0]["iteracao"] == 1
+    assert r.trace[0]["ferramentas"][0]["ferramenta"] == "itens_vencendo"
+    assert r.trace[0]["ferramentas"][0]["argumentos"] == {"dias": 30}
+    assert r.trace[0]["ferramentas"][0]["ms"] >= 0
+    assert r.trace[1]["ferramentas"] == []
+
+
+def test_formatar_trace_vira_linha_legivel():
+    trace = [
+        {
+            "iteracao": 1,
+            "ms_modelo": 1200,
+            "tokens": {"prompt": 300, "resposta": 40},
+            "ferramentas": [
+                {
+                    "ferramenta": "itens_vencendo",
+                    "argumentos": {"dias": 30},
+                    "ms": 250,
+                    "erro": False,
+                }
+            ],
+        },
+        {"iteracao": 2, "ms_modelo": 800, "ferramentas": []},
+    ]
+
+    linhas = formatar_trace(trace)
+
+    assert linhas[0] == "[1] modelo 1.2s | 300p/40r | itens_vencendo(dias=30) 0.2s"
+    assert linhas[1] == "[2] modelo 0.8s"
+    assert formatar_trace([]) == []
