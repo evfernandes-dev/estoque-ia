@@ -9,6 +9,7 @@ class Config:
     modelo: str
     ollama_base_url: str
     max_iteracoes: int
+    timeout: float = 120.0
 
 
 def carregar_config() -> Config:
@@ -42,9 +43,18 @@ def carregar_config() -> Config:
     if max_iteracoes < 1:
         raise ValueError("MAX_ITERACOES deve ser maior que zero")
 
+    try:
+        timeout = float(os.environ.get("OLLAMA_TIMEOUT", "120"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("OLLAMA_TIMEOUT deve ser um numero em segundos") from exc
+
+    if timeout <= 0:
+        raise ValueError("OLLAMA_TIMEOUT deve ser maior que zero")
+
     return Config(
         db_path=db_path,
         modelo=modelo,
         ollama_base_url=ollama_base_url,
         max_iteracoes=max_iteracoes,
+        timeout=timeout,
     )
