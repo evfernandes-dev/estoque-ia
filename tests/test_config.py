@@ -12,7 +12,7 @@ def test_valores_padrao(monkeypatch):
     config = carregar_config()
 
     assert config.db_path == Path("data/estoque.db")
-    assert config.modelo == "qwen2.5:3b"
+    assert config.modelo == "qwen2.5:7b"
     assert config.ollama_base_url == "http://localhost:11434"
     assert config.max_iteracoes == 5
 
