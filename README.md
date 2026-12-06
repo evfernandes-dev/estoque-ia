@@ -6,22 +6,6 @@ fictícia em SQLite somente leitura.
 
 > Dados fictícios gerados por script. Não use com dados reais de pacientes.
 
-## Como funciona
-
-```text
-pergunta -> modelo escolhe ferramenta -> SQL ou RAG -> resultado -> modelo responde
-```
-
-O modelo nunca escreve SQL: escolhe uma das 8 funções de
-[ferramentas.py](src/estoque_ia/ferramentas.py), o código valida os argumentos e
-consulta o SQLite aberto em `mode=ro`. O loop (máx. 5 iterações) fica em
-[agente.py](src/estoque_ia/agente.py).
-
-Quando a pergunta é sobre procedimento (armazenamento, descarte, reposição), a
-ferramenta é a `buscar_documento`: a pergunta vira embedding, os parágrafos de
-[rag.py](src/estoque_ia/rag.py) são comparados por cosseno e os 2 melhores
-trechos voltam para o modelo. Sem vector DB, sem dependência nova.
-
 ## Laboratório
 
 - **Temperatura**: `OLLAMA_TEMPERATURE` (padrão `0`). Rode
