@@ -49,3 +49,21 @@ def test_max_iteracoes_zero_gera_valueerror(monkeypatch):
         raise AssertionError("Deveria ter gerado ValueError")
     except ValueError as exc:
         assert "maior que zero" in str(exc).lower()
+
+
+def test_timeout_padrao_e_sobrescrita(monkeypatch):
+    monkeypatch.delenv("OLLAMA_TIMEOUT", raising=False)
+    assert carregar_config().timeout == 120.0
+
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "45")
+    assert carregar_config().timeout == 45.0
+
+
+def test_timeout_invalido_gera_valueerror(monkeypatch):
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "abc")
+
+    try:
+        carregar_config()
+        raise AssertionError("Deveria ter gerado ValueError")
+    except ValueError as exc:
+        assert "OLLAMA_TIMEOUT" in str(exc)
