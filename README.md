@@ -40,3 +40,7 @@ pytest -q
 The JSON records model, temperature, prompt version and each case. Add `--trace`
 to `perguntar`/`chat` to print one line per model iteration (tool, arguments, ms),
 or use the "detalhes" button in the GUI.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
