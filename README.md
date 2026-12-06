@@ -1,18 +1,21 @@
 # Estoque IA
 
-Local agent that answers questions about a fictional pharmacy's stock using tool calling and RAG, with Ollama and SQLite.
+Agente local que responde sobre o estoque de uma farmácia fictícia com tool
+calling e RAG, usando Ollama e SQLite.
 
-## How it works
+## Como funciona
 
-question → the model picks a tool → read-only SQL or embedding search → answer.
+pergunta → o modelo escolhe uma ferramenta → SQL somente leitura ou busca por
+embedding → resposta.
 
-The model never writes SQL: it chooses one of the functions in `ferramentas.py`, the code validates the arguments and queries the database.
+O modelo nunca escreve SQL: escolhe uma das funções de `ferramentas.py`, o código
+valida os argumentos e consulta o banco.
 
 ## Stack
 
 `Python 3.11+` · `Ollama (qwen2.5:3b + nomic-embed-text)` · `SQLite` · `pytest`
 
-## Run
+## Rodar
 
 ```bash
 ollama pull qwen2.5:3b
@@ -27,20 +30,16 @@ estoque-ia chat
 estoque-ia-gui
 ```
 
-`estoque-ia-gui` opens the same chat in a Tkinter window (shortcuts + tool name and
-latency per answer).
+`estoque-ia-gui` abre o mesmo chat numa janela Tkinter (atalhos, ferramenta usada
+e tempo por resposta).
 
-## Evaluation and tests
+## Avaliação e testes
 
 ```bash
 python -m estoque_ia.avaliacao --salvar avaliacao.json
 pytest -q
 ```
 
-The JSON records model, temperature, prompt version and each case. Add `--trace`
-to `perguntar`/`chat` to print one line per model iteration (tool, arguments, ms),
-or use the "detalhes" button in the GUI.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+O JSON guarda modelo, temperatura, versão do prompt e cada caso. Use `--trace` em
+`perguntar`/`chat` para ver uma linha por iteração (ferramenta, argumentos, ms),
+ou o botão "detalhes" na GUI.
