@@ -1,9 +1,18 @@
 import json
 from datetime import date
 
+import pytest
+
 from estoque_ia.agente import Agente, ClienteOllama, ErroAgente, criar_agente
 from estoque_ia.config import Config
-from estoque_ia.esquemas import EXECUTORES, FERRAMENTAS_SCHEMA, executar_ferramenta
+from estoque_ia.db import conectar, criar_schema
+from estoque_ia.ferramentas import (
+    EXECUTORES,
+    FERRAMENTAS,
+    ErroFerramenta,
+    executar_ferramenta,
+)
+from estoque_ia.seed import popular
 from tests.fakes import FakeOllama, resposta_ferramenta, resposta_texto
 
 
@@ -15,6 +24,7 @@ def test_resposta_direta_sem_ferramenta(conn):
 
     assert r.texto == "Tudo ok"
     assert len(r.ferramentas_usadas) == 0
+    assert r.duracao_ms >= 0
     assert len(llm.chamadas) == 1
 
 
@@ -92,7 +102,7 @@ def test_erros_ferramenta_continuam(conn):
     assert r.ferramentas_usadas[0].erro is True
     assert ag.cliente.chamadas[1]["messages"][2]["role"] == "tool"
     assert ag.cliente.chamadas[1]["messages"][2]["content"]
-    assert ag.cliente.chamadas[0]["tools"] == FERRAMENTAS_SCHEMA
+    assert ag.cliente.chamadas[0]["tools"] == FERRAMENTAS
 
 
 def test_limite_iteracoes(conn):
@@ -144,17 +154,28 @@ def test_system_tem_data_e_regras(conn):
     assert "nunca inventar" in system
 
 
-def test_esquemas_e_executores_coerentes():
-    assert set(EXECUTORES.keys()) == set([t["name"] for t in FERRAMENTAS_SCHEMA])
+def test_ferramentas_e_executores_coerentes():
+    assert set(EXECUTORES.keys()) == set([t["name"] for t in FERRAMENTAS])
 
-    for ferramenta in FERRAMENTAS_SCHEMA:
+    for ferramenta in FERRAMENTAS:
         for req in ferramenta["input_schema"].get("required", []):
             assert req in ferramenta["input_schema"]["properties"]
 
-    json.dumps(FERRAMENTAS_SCHEMA)
+    json.dumps(FERRAMENTAS)
 
 
-def test_executar_ferramenta_todas(conn):
+def _embed_fake(texto):
+    """Embedding de brinquedo: conta palavras-chave em vez de chamar o Ollama."""
+    texto = texto.lower()
+    return [
+        texto.count("insulina") + texto.count("geladeira") + texto.count("temperatura"),
+        texto.count("vencid") + texto.count("descarte") + texto.count("lixo"),
+        texto.count("repos") + texto.count("minimo") + texto.count("pedido"),
+    ]
+
+
+def test_executar_ferramenta_todas(conn, monkeypatch):
+    monkeypatch.setattr("estoque_ia.rag._embed_ollama", _embed_fake)
     chaves = {
         "buscar_medicamento": "medicamentos",
         "itens_vencendo": "itens",
@@ -163,6 +184,7 @@ def test_executar_ferramenta_todas(conn):
         "consumo_medio": "encontrado",
         "sem_saida": "itens",
         "resumo_estoque": "total_lotes",
+        "buscar_documento": "trechos",
     }
     for nome in EXECUTORES:
         if nome == "buscar_medicamento":
@@ -186,6 +208,13 @@ def test_executar_ferramenta_todas(conn):
                 {"nome": "Losartana", "meses": 3},
                 hoje=date(2026, 6, 15),
             )
+        elif nome == "buscar_documento":
+            saida = executar_ferramenta(
+                conn,
+                nome,
+                {"pergunta": "onde guardar insulina"},
+                hoje=date(2026, 6, 15),
+            )
         else:
             saida = executar_ferramenta(
                 conn,
@@ -198,6 +227,36 @@ def test_executar_ferramenta_todas(conn):
         dados = json.loads(saida)
         assert isinstance(dados, dict)
         assert chaves[nome] in dados
+
+
+def test_executar_ferramenta_recusa_argumento_inventado(conn):
+    with pytest.raises(ErroFerramenta) as exc:
+        executar_ferramenta(
+            conn,
+            "itens_vencendo",
+            {"dias": 30, "inventado": 1},
+            hoje=date(2026, 6, 15),
+        )
+
+    # A mensagem volta para o modelo, então precisa dizer o que é aceito.
+    assert "Argumentos validos: dias" in str(exc.value)
+
+
+def test_executar_ferramenta_converte_inteiro_em_texto(conn):
+    # Modelos pequenos às vezes mandam "30" no lugar de 30.
+    saida = executar_ferramenta(
+        conn,
+        "itens_vencendo",
+        {"dias": "30"},
+        hoje=date(2026, 6, 15),
+    )
+
+    assert json.loads(saida)["dias"] == 30
+
+
+def test_executar_ferramenta_desconhecida(conn):
+    with pytest.raises(ErroFerramenta):
+        executar_ferramenta(conn, "dropar_tabela", {})
 
 
 def test_criar_agente_sem_banco(tmp_path):
@@ -213,6 +272,48 @@ def test_criar_agente_sem_banco(tmp_path):
         raise AssertionError
     except ErroAgente:
         pass
+
+
+def test_falha_no_embedding_nao_derruba_o_agente(conn, monkeypatch):
+    def explode(texto):
+        raise RuntimeError("ollama fora")
+
+    monkeypatch.setattr("estoque_ia.rag._embed_ollama", explode)
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("buscar_documento", {"pergunta": "insulina"}),
+            resposta_texto("Nao consegui consultar os documentos."),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("Onde guardo a insulina?")
+
+    assert r.ferramentas_usadas[0].erro is True
+    assert r.texto == "Nao consegui consultar os documentos."
+
+
+def test_criar_agente_passa_config_para_o_cliente(tmp_path):
+    db = tmp_path / "t.db"
+    conexao = conectar(db)
+    criar_schema(conexao)
+    popular(conexao, date(2026, 6, 15))
+    conexao.close()
+
+    config = Config(
+        db_path=db,
+        modelo="m",
+        ollama_base_url="http://localhost:11434",
+        max_iteracoes=3,
+        timeout=45,
+        temperatura=0.7,
+    )
+
+    agente = criar_agente(config)
+
+    assert agente.cliente.timeout == 45
+    assert agente.cliente.temperatura == 0.7
+    agente.conn.close()
 
 
 def test_cliente_ollama_chamadas(monkeypatch):
@@ -235,13 +336,13 @@ def test_cliente_ollama_chamadas(monkeypatch):
 
     monkeypatch.setattr("estoque_ia.agente.urlopen", fake_urlopen)
 
-    cli = ClienteOllama(base_url="http://localhost:11434")
+    cli = ClienteOllama(base_url="http://localhost:11434", temperatura=0.7)
 
     r = cli.criar_mensagem(
         model="llama3.2:1b",
         system="sistema",
         messages=[{"role": "user", "content": "oi"}],
-        tools=FERRAMENTAS_SCHEMA,
+        tools=FERRAMENTAS,
         max_tokens=100,
     )
 
@@ -256,6 +357,7 @@ def test_cliente_ollama_chamadas(monkeypatch):
 
     assert payload["model"] == "llama3.2:1b"
     assert payload["stream"] is False
+    assert payload["options"]["temperature"] == 0.7
     assert payload["messages"][0]["role"] == "system"
     assert payload["messages"][1]["role"] == "user"
-    assert payload["tools"][0]["function"]["name"] == FERRAMENTAS_SCHEMA[0]["name"]
+    assert payload["tools"][0]["function"]["name"] == FERRAMENTAS[0]["name"]
