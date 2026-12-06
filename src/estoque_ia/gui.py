@@ -106,6 +106,7 @@ class Aplicativo:
         corpo.grid_columnconfigure(1, weight=1)
         self._sidebar(corpo)
         self._area_chat(corpo)
+        self._rodape(corpo)
 
     def _sidebar(self, corpo: tk.Frame) -> None:
         lado = tk.Frame(corpo, bg=CORES["painel"], width=220)
@@ -218,6 +219,56 @@ class Aplicativo:
             "bot",
         )
 
+    def _rodape(self, corpo: tk.Frame) -> None:
+        rodape = tk.Frame(corpo, bg=CORES["fundo"])
+        rodape.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        rodape.grid_columnconfigure(0, weight=1)
+
+        self.entrada = tk.Entry(
+            rodape,
+            bg=CORES["painel"],
+            fg=CORES["texto"],
+            insertbackground=CORES["texto"],
+            relief="flat",
+            font=("Segoe UI", 11),
+            highlightthickness=1,
+            highlightbackground=CORES["borda"],
+            highlightcolor=CORES["destaque"],
+        )
+        self.entrada.grid(row=0, column=0, sticky="ew", ipady=9, padx=(0, 8))
+        self.entrada.bind("<Return>", lambda _evento: self._enviar())
+
+        self.botao = tk.Button(
+            rodape,
+            text="Enviar",
+            command=self._enviar,
+            bg=CORES["destaque"],
+            fg="#08131f",
+            activebackground="#7cc0ff",
+            activeforeground="#08131f",
+            relief="flat",
+            bd=0,
+            padx=20,
+            pady=9,
+            font=FONTES["botao"],
+            cursor="hand2",
+        )
+        self.botao.grid(row=0, column=1)
+
+        self.status = tk.Label(
+            rodape,
+            text="pronto",
+            bg=CORES["fundo"],
+            fg=CORES["fraco"],
+            font=FONTES["subtitulo"],
+            anchor="w",
+        )
+        self.status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+
+    def _usuario(self, texto: str) -> None:
+        self._escrever("você\n", "rotulo_usuario")
+        self._escrever(texto + "\n\n", "usuario")
+
     def _escrever(self, texto: str, tag: str) -> None:
         self.chat.configure(state="normal")
         self.chat.insert("end", texto, tag)
@@ -225,8 +276,13 @@ class Aplicativo:
         self.chat.see("end")
 
     def _enviar(self, pergunta: str | None = None) -> None:
-        """A conversa entra no próximo commit; por enquanto o clique não faz nada."""
-        return None
+        """Mostra a pergunta; a resposta do modelo entra no próximo commit."""
+        texto = (pergunta if pergunta is not None else self.entrada.get()).strip()
+        if not texto:
+            return
+        self.entrada.delete(0, "end")
+        self._usuario(texto)
+        self.status.configure(text="pronto", fg=CORES["fraco"])
 
 
 def main() -> int:
@@ -239,7 +295,8 @@ def main() -> int:
     raiz.title("Estoque IA")
     raiz.geometry("1060x720")
     raiz.minsize(880, 560)
-    Aplicativo(raiz, config_local())
+    app = Aplicativo(raiz, config_local())
+    app.entrada.focus_set()
     raiz.mainloop()
     return 0
 
