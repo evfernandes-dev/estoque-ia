@@ -6,28 +6,6 @@ fictícia em SQLite somente leitura.
 
 > Dados fictícios gerados por script. Não use com dados reais de pacientes.
 
-## Rodar
-
-Precisa de Python 3.11+ e Ollama. Baixe os dois modelos usados:
-
-```bash
-ollama pull qwen2.5:3b
-ollama pull nomic-embed-text
-```
-
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e ".[dev]"
-python -m estoque_ia.seed --force
-estoque-ia perguntar "O que vence nos próximos 30 dias?"
-estoque-ia chat
-estoque-ia-gui
-```
-
-`estoque-ia-gui` abre a mesma conversa numa janela Tkinter, com atalhos de
-pergunta e o tempo de cada resposta.
-
 ## Como funciona
 
 ```text
