@@ -1,3 +1,11 @@
+"""As ferramentas do agente: o contrato que o modelo vê e o SQL que roda.
+
+O modelo não escreve SQL. Ele escolhe uma destas funções, o código valida os
+argumentos contra a assinatura real e executa uma consulta parametrizada.
+"""
+
+import inspect
+import json
 import sqlite3
 import unicodedata
 from datetime import date, timedelta
@@ -11,9 +19,81 @@ def normalizar(texto: str | None) -> str:
     """Deixa o texto comparável: sem acento, sem caixa e sem espaços sobrando."""
     if not texto:
         return ""
+    # NFKD separa a letra do acento; depois a gente joga fora só os acentos.
     decomposto = unicodedata.normalize("NFKD", str(texto))
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
     return sem_acento.strip().casefold()
+
+
+# Contrato exposto ao modelo. A descrição é o que decide qual ferramenta ele
+# escolhe, então ela importa tanto quanto o SQL.
+FERRAMENTAS = [
+    {
+        "name": "buscar_medicamento",
+        "description": (
+            "Usar quando a pergunta citar o nome de um medicamento: estoque atual, "
+            "lotes, validade, quando vence ou situacao."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"nome": {"type": "string"}},
+            "required": ["nome"],
+        },
+    },
+    {
+        "name": "itens_vencendo",
+        "description": (
+            "Usar para listar lotes que vencem em ate X dias, sem citar um medicamento "
+            "especifico. Nao aceita o nome de um medicamento."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {"dias": {"type": "integer", "minimum": 1, "maximum": 365}},
+            "required": [],
+        },
+    },
+    {
+        "name": "itens_vencidos",
+        "description": "Usar quando perguntarem sobre lotes ja vencidos com estoque. Nao aceita argumentos.",
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
+    {
+        "name": "abaixo_do_minimo",
+        "description": (
+            "Usar quando perguntarem sobre medicamentos abaixo do estoque minimo. "
+            "Nao aceita argumentos."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
+    {
+        "name": "consumo_medio",
+        "description": (
+            "Usar quando perguntarem sobre consumo medio ou autonomia de um medicamento."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "nome": {"type": "string"},
+                "meses": {"type": "integer", "minimum": 1, "maximum": 12},
+            },
+            "required": ["nome"],
+        },
+    },
+    {
+        "name": "sem_saida",
+        "description": "Usar quando perguntarem sobre medicamentos parados sem saida ha X dias.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"dias": {"type": "integer", "minimum": 1, "maximum": 365}},
+            "required": [],
+        },
+    },
+    {
+        "name": "resumo_estoque",
+        "description": "Usar quando perguntarem por um resumo geral do estoque. Nao aceita argumentos.",
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
+]
 
 
 def _hoje(h: date | None = None) -> date:
@@ -247,8 +327,8 @@ def consumo_medio(
         "medicamento": med["nome"],
         "meses": meses,
         "total_saidas": total_saidas,
-        "media_mensal": media_mensal,
         "estoque_atual": estoque_atual,
+        "media_mensal": media_mensal,
         "autonomia_dias": autonomia_dias,
     }
 
@@ -331,3 +411,66 @@ def resumo_estoque(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
         "lotes_vencidos": vencidos["total_lotes"],
         "sem_saida_90_dias": sem["total"],
     }
+
+
+EXECUTORES = {
+    "buscar_medicamento": buscar_medicamento,
+    "itens_vencendo": itens_vencendo,
+    "itens_vencidos": itens_vencidos,
+    "abaixo_do_minimo": abaixo_do_minimo,
+    "consumo_medio": consumo_medio,
+    "sem_saida": sem_saida,
+    "resumo_estoque": resumo_estoque,
+}
+
+
+def _converter_inteiros(assinatura: inspect.Signature, argumentos: dict) -> dict:
+    """Modelos pequenos às vezes mandam "30" em vez de 30; o schema pede inteiro."""
+    kwargs = dict(argumentos)
+    for chave, valor in kwargs.items():
+        parametro = assinatura.parameters[chave]
+        if parametro.annotation is int and isinstance(valor, str):
+            texto = valor.strip()
+            if texto.lstrip("-").isdigit():
+                kwargs[chave] = int(texto)
+    return kwargs
+
+
+def executar_ferramenta(
+    conn: sqlite3.Connection,
+    nome: str,
+    argumentos: dict,
+    hoje: date | None = None,
+) -> str:
+    """Valida a chamada contra a assinatura real e devolve JSON serializado."""
+    if nome not in EXECUTORES:
+        raise ErroFerramenta(
+            f"Ferramenta '{nome}' nao existe. "
+            f"Ferramentas validas: {', '.join(sorted(EXECUTORES))}."
+        )
+    if not isinstance(argumentos, dict):
+        raise ErroFerramenta("Argumentos devem ser um dicionario")
+
+    func = EXECUTORES[nome]
+    assinatura = inspect.signature(func)
+    permitidos = set(assinatura.parameters) - {"conn", "hoje"}
+
+    # Se o modelo inventou um argumento, ele recebe de volta o que é aceito.
+    for chave in argumentos:
+        if chave not in permitidos:
+            validos = ", ".join(sorted(permitidos)) or "nenhum"
+            raise ErroFerramenta(
+                f"Argumento invalido '{chave}' para {nome}. "
+                f"Argumentos validos: {validos}. Chame de novo com os argumentos corretos."
+            )
+
+    kwargs = _converter_inteiros(assinatura, argumentos)
+    # A data "hoje" é do código, não do modelo.
+    kwargs["hoje"] = hoje
+
+    try:
+        resultado = func(conn, **kwargs)
+    except TypeError as exc:
+        raise ErroFerramenta(f"Erro na ferramenta {nome}: {exc}") from exc
+
+    return json.dumps(resultado, ensure_ascii=False)
