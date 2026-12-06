@@ -9,6 +9,7 @@ import ctypes
 import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
+from tkinter import scrolledtext
 
 from estoque_ia.config import Config, carregar_config
 from estoque_ia.ferramentas import FERRAMENTAS
@@ -104,6 +105,7 @@ class Aplicativo:
         corpo.grid_rowconfigure(0, weight=1)
         corpo.grid_columnconfigure(1, weight=1)
         self._sidebar(corpo)
+        self._area_chat(corpo)
 
     def _sidebar(self, corpo: tk.Frame) -> None:
         lado = tk.Frame(corpo, bg=CORES["painel"], width=220)
@@ -155,6 +157,72 @@ class Aplicativo:
                 font=("Segoe UI", 9),
                 anchor="w",
             ).pack(fill="x", padx=14, pady=1)
+
+    def _area_chat(self, corpo: tk.Frame) -> None:
+        quadro = tk.Frame(
+            corpo,
+            bg=CORES["chat"],
+            highlightbackground=CORES["borda"],
+            highlightthickness=1,
+        )
+        quadro.grid(row=0, column=1, sticky="nsew")
+        quadro.grid_rowconfigure(0, weight=1)
+        quadro.grid_columnconfigure(0, weight=1)
+
+        self.chat = scrolledtext.ScrolledText(
+            quadro,
+            bg=CORES["chat"],
+            fg=CORES["texto"],
+            relief="flat",
+            wrap="word",
+            padx=18,
+            pady=14,
+            insertbackground=CORES["texto"],
+            font=FONTES["texto"],
+            state="disabled",
+            cursor="arrow",
+        )
+        self.chat.grid(row=0, column=0, sticky="nsew")
+
+        self._tags()
+        self._boas_vindas()
+
+    def _tags(self) -> None:
+        self.chat.tag_configure(
+            "rotulo_usuario",
+            foreground=CORES["destaque"],
+            font=FONTES["rotulo"],
+            spacing1=10,
+        )
+        self.chat.tag_configure(
+            "usuario", foreground=CORES["texto"], font=FONTES["texto"], spacing3=6
+        )
+        self.chat.tag_configure(
+            "rotulo_bot", foreground=CORES["fraco"], font=FONTES["rotulo"], spacing1=8
+        )
+        self.chat.tag_configure(
+            "bot", foreground=CORES["texto"], font=FONTES["texto"], spacing3=4
+        )
+        self.chat.tag_configure(
+            "ferramenta", foreground=CORES["fraco"], font=FONTES["mono"], spacing3=10
+        )
+        self.chat.tag_configure(
+            "erro", foreground=CORES["erro"], font=FONTES["texto"], spacing3=8
+        )
+
+    def _boas_vindas(self) -> None:
+        self._escrever("estoque ia\n", "rotulo_bot")
+        self._escrever(
+            "Pergunte sobre o estoque da farmácia fictícia. "
+            "Use os atalhos à esquerda ou digite abaixo.\n",
+            "bot",
+        )
+
+    def _escrever(self, texto: str, tag: str) -> None:
+        self.chat.configure(state="normal")
+        self.chat.insert("end", texto, tag)
+        self.chat.configure(state="disabled")
+        self.chat.see("end")
 
     def _enviar(self, pergunta: str | None = None) -> None:
         """A conversa entra no próximo commit; por enquanto o clique não faz nada."""
