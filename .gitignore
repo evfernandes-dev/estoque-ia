@@ -33,3 +33,6 @@ env/
 Thumbs.db
 data/*.db
 !data/.gitkeep
+
+# IDE
+.idea/
