@@ -10,6 +10,7 @@ class Config:
     ollama_base_url: str
     max_iteracoes: int
     timeout: float = 120.0
+    temperatura: float = 0.0
 
 
 def carregar_config() -> Config:
@@ -51,10 +52,19 @@ def carregar_config() -> Config:
     if timeout <= 0:
         raise ValueError("OLLAMA_TIMEOUT deve ser maior que zero")
 
+    try:
+        temperatura = float(os.environ.get("OLLAMA_TEMPERATURE", "0"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("OLLAMA_TEMPERATURE deve ser um numero entre 0 e 2") from exc
+
+    if not 0 <= temperatura <= 2:
+        raise ValueError("OLLAMA_TEMPERATURE deve ficar entre 0 e 2")
+
     return Config(
         db_path=db_path,
         modelo=modelo,
         ollama_base_url=ollama_base_url,
         max_iteracoes=max_iteracoes,
         timeout=timeout,
+        temperatura=temperatura,
     )
