@@ -6,10 +6,6 @@ fictícia em SQLite somente leitura.
 
 > Dados fictícios gerados por script. Não use com dados reais de pacientes.
 
-## Testes
-
-`pytest -q` — sem rede: o `FakeOllama` simula o `/api/chat`.
-
 ## Estrutura
 
 ```text
