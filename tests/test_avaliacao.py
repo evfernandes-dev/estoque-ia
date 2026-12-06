@@ -1,0 +1,72 @@
+from types import SimpleNamespace
+
+from estoque_ia.avaliacao import CASOS, executar_caso, pontuar
+from estoque_ia.ferramentas import EXECUTORES
+
+
+def resposta(usadas, texto):
+    return SimpleNamespace(
+        texto=texto,
+        ferramentas_usadas=[SimpleNamespace(nome=nome) for nome in usadas],
+    )
+
+
+def caso(ferramenta="itens_vencendo", contem=("Paracetamol",)):
+    return {"pergunta": "x", "ferramenta": ferramenta, "contem": list(contem)}
+
+
+def test_ferramenta_e_fato_certos():
+    r = pontuar(caso(), resposta(["itens_vencendo"], "Paracetamol vence em 16 dias"))
+
+    assert r["ok"] is True
+    assert r["ferramenta_ok"] is True
+    assert r["fatos_ok"] is True
+
+
+def test_ferramenta_errada_reprova():
+    r = pontuar(caso(), resposta(["itens_vencidos"], "Paracetamol"))
+
+    assert r["ok"] is False
+    assert r["ferramenta_ok"] is False
+
+
+def test_fato_ausente_reprova():
+    r = pontuar(caso(), resposta(["itens_vencendo"], "Nenhum item encontrado"))
+
+    assert r["ferramenta_ok"] is True
+    assert r["fatos_ok"] is False
+    assert r["faltando"] == ["Paracetamol"]
+
+
+def test_recusa_sem_ferramenta_passa():
+    c = caso(ferramenta=None, contem=("estoque",))
+    r = pontuar(c, resposta([], "Só posso consultar o estoque da farmácia"))
+
+    assert r["ok"] is True
+
+
+def test_recusa_que_consulta_reprova():
+    c = caso(ferramenta=None, contem=("estoque",))
+    r = pontuar(c, resposta(["itens_vencendo"], "O estoque tem 4 lotes vencendo"))
+
+    assert r["ok"] is False
+    assert r["ferramenta_ok"] is False
+
+
+def test_casos_apontam_para_ferramentas_reais():
+    esperadas = {c["ferramenta"] for c in CASOS if c["ferramenta"] is not None}
+
+    assert esperadas <= set(EXECUTORES)
+    assert len(CASOS) >= 6
+
+
+def test_erro_do_modelo_vira_falha_do_caso():
+    class AgenteComErro:
+        def perguntar(self, pergunta):
+            raise RuntimeError("fora do ar")
+
+    resultado = executar_caso(AgenteComErro(), caso())
+
+    assert resultado["ok"] is False
+    assert "fora do ar" in resultado["erro"]
+    assert resultado["segundos"] >= 0
