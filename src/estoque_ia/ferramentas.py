@@ -10,6 +10,8 @@ import sqlite3
 import unicodedata
 from datetime import date, timedelta
 
+from estoque_ia import rag
+
 
 class ErroFerramenta(ValueError):
     """Erro de entrada ou de consulta que pode ser mostrado ao usuário."""
@@ -93,6 +95,7 @@ FERRAMENTAS = [
         "description": "Usar quando perguntarem por um resumo geral do estoque. Nao aceita argumentos.",
         "input_schema": {"type": "object", "properties": {}, "required": []},
     },
+    rag.FERRAMENTA,
 ]
 
 
@@ -421,6 +424,7 @@ EXECUTORES = {
     "consumo_medio": consumo_medio,
     "sem_saida": sem_saida,
     "resumo_estoque": resumo_estoque,
+    "buscar_documento": rag.buscar_documento,
 }
 
 
