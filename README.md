@@ -6,18 +6,6 @@ fictícia em SQLite somente leitura.
 
 > Dados fictícios gerados por script. Não use com dados reais de pacientes.
 
-## Laboratório
-
-- **Temperatura**: `OLLAMA_TEMPERATURE` (padrão `0`). Rode
-  `$env:OLLAMA_TEMPERATURE="0.7"; estoque-ia perguntar "..."` e compare.
-- **Avaliação**: `python -m estoque_ia.avaliacao` roda 9 casos e mede ferramenta,
-  fatos e latência. `--modelo llama3.2:1b` compara outro modelo; sai com 1 se
-  algum caso falhar.
-- **RAG**: os documentos são 3 textos fictícios em `rag.py`; para trocar o
-  conteúdo, é só editar `DOCUMENTOS`.
-- **Python**: cada ferramenta é uma função que recebe `conn` e devolve `dict`;
-  o schema JSON fica ao lado dela, no mesmo arquivo.
-
 ## Configuração
 
 | Variável | Padrão |
