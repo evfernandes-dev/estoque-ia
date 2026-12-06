@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import time
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -46,6 +47,7 @@ class Resposta:
     ferramentas_usadas: list[ChamadaFerramenta]
     iteracoes: int
     incompleta: bool = False
+    duracao_ms: float = 0.0
 
 
 class ClienteLLM(Protocol):
@@ -320,6 +322,8 @@ class Agente:
         if not pergunta_limpa or len(pergunta_limpa) > 1000:
             raise ValueError("Pergunta invalida")
 
+        inicio = time.perf_counter()
+
         # Injeção é barrada antes de qualquer chamada ao modelo.
         injecao = detectar_injecao(pergunta_limpa)
         if injecao:
@@ -357,6 +361,7 @@ class Agente:
                 texto=texto_final,
                 ferramentas_usadas=ferramentas_usadas,
                 iteracoes=iteracao + 1,
+                duracao_ms=(time.perf_counter() - inicio) * 1000,
             )
 
         return Resposta(
@@ -364,6 +369,7 @@ class Agente:
             ferramentas_usadas=ferramentas_usadas,
             iteracoes=self.max_iteracoes,
             incompleta=True,
+            duracao_ms=(time.perf_counter() - inicio) * 1000,
         )
 
 
