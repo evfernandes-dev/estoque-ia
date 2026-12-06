@@ -1,11 +1,19 @@
 import sqlite3
+import unicodedata
 from datetime import date, timedelta
-
-from estoque_ia.texto import normalizar
 
 
 class ErroFerramenta(ValueError):
     """Erro de entrada ou de consulta que pode ser mostrado ao usuário."""
+
+
+def normalizar(texto: str | None) -> str:
+    """Deixa o texto comparável: sem acento, sem caixa e sem espaços sobrando."""
+    if not texto:
+        return ""
+    decomposto = unicodedata.normalize("NFKD", str(texto))
+    sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
+    return sem_acento.strip().casefold()
 
 
 def _hoje(h: date | None = None) -> date:
