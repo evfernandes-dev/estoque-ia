@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from estoque_ia.config import Config, carregar_config
+from estoque_ia.ferramentas import FERRAMENTAS
 
 CORES = {
     "fundo": "#0e1014",
@@ -32,6 +33,15 @@ FONTES = {
     "botao": ("Segoe UI", 9, "bold"),
     "mono": ("Consolas", 9),
 }
+
+EXEMPLOS = [
+    ("Resumo do estoque", "Me dê um resumo geral do estoque."),
+    ("Vence em 30 dias", "O que vence nos próximos 30 dias?"),
+    ("Abaixo do mínimo", "Quais itens estão abaixo do mínimo?"),
+    ("Lotes vencidos", "Quais lotes já venceram?"),
+    ("Consumo da Losartana", "Qual o consumo médio de Losartana nos últimos 3 meses?"),
+    ("Procedimento (RAG)", "Onde devo guardar a insulina?"),
+]
 
 
 def config_local() -> Config:
@@ -55,6 +65,7 @@ class Aplicativo:
         self.raiz.grid_columnconfigure(0, weight=1)
         self.raiz.grid_rowconfigure(1, weight=1)
         self._cabecalho()
+        self._corpo()
 
     def _cabecalho(self) -> None:
         topo = tk.Frame(self.raiz, bg=CORES["painel"], height=78)
@@ -86,6 +97,68 @@ class Aplicativo:
             fg=CORES["fraco"],
             font=FONTES["subtitulo"],
         ).grid(row=0, column=1, rowspan=2, sticky="e", padx=20)
+
+    def _corpo(self) -> None:
+        corpo = tk.Frame(self.raiz, bg=CORES["fundo"])
+        corpo.grid(row=1, column=0, sticky="nsew", padx=16, pady=12)
+        corpo.grid_rowconfigure(0, weight=1)
+        corpo.grid_columnconfigure(1, weight=1)
+        self._sidebar(corpo)
+
+    def _sidebar(self, corpo: tk.Frame) -> None:
+        lado = tk.Frame(corpo, bg=CORES["painel"], width=220)
+        lado.grid(row=0, column=0, sticky="ns", padx=(0, 12))
+        lado.grid_propagate(False)
+
+        tk.Label(
+            lado,
+            text="PERGUNTAS",
+            bg=CORES["painel"],
+            fg=CORES["fraco"],
+            font=FONTES["rotulo"],
+            anchor="w",
+        ).pack(fill="x", padx=14, pady=(14, 6))
+
+        for titulo, pergunta in EXEMPLOS:
+            tk.Button(
+                lado,
+                text=titulo,
+                command=lambda q=pergunta: self._enviar(q),
+                bg=CORES["painel_claro"],
+                fg=CORES["texto"],
+                activebackground=CORES["borda"],
+                activeforeground=CORES["texto"],
+                relief="flat",
+                bd=0,
+                anchor="w",
+                padx=10,
+                pady=6,
+                font=FONTES["botao"],
+                cursor="hand2",
+            ).pack(fill="x", padx=8, pady=2)
+
+        tk.Label(
+            lado,
+            text="FERRAMENTAS",
+            bg=CORES["painel"],
+            fg=CORES["fraco"],
+            font=FONTES["rotulo"],
+            anchor="w",
+        ).pack(fill="x", padx=14, pady=(16, 6))
+
+        for ferramenta in FERRAMENTAS:
+            tk.Label(
+                lado,
+                text=ferramenta["name"],
+                bg=CORES["painel"],
+                fg=CORES["texto"],
+                font=("Segoe UI", 9),
+                anchor="w",
+            ).pack(fill="x", padx=14, pady=1)
+
+    def _enviar(self, pergunta: str | None = None) -> None:
+        """A conversa entra no próximo commit; por enquanto o clique não faz nada."""
+        return None
 
 
 def main() -> int:
