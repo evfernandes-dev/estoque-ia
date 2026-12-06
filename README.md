@@ -6,18 +6,6 @@ fictícia em SQLite somente leitura.
 
 > Dados fictícios gerados por script. Não use com dados reais de pacientes.
 
-## Configuração
-
-| Variável | Padrão |
-| --- | --- |
-| `OLLAMA_MODEL` | `qwen2.5:3b` |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` |
-| `OLLAMA_TEMPERATURE` | `0` |
-| `OLLAMA_TIMEOUT` | `120` |
-| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` |
-| `ESTOQUE_DB_PATH` | `data/estoque.db` |
-| `MAX_ITERACOES` | `5` |
-
 ## Testes
 
 `pytest -q` — sem rede: o `FakeOllama` simula o `/api/chat`.
