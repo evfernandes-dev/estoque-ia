@@ -13,12 +13,12 @@ valida os argumentos e consulta o banco.
 
 ## Stack
 
-`Python 3.11+` · `Ollama (qwen2.5:3b + nomic-embed-text)` · `SQLite` · `pytest`
+`Python 3.11+` · `Ollama (qwen2.5:7b + nomic-embed-text)` · `SQLite` · `pytest`
 
 ## Rodar
 
 ```bash
-ollama pull qwen2.5:3b
+ollama pull qwen2.5:7b
 ollama pull nomic-embed-text
 
 python -m venv .venv
