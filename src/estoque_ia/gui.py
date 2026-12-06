@@ -6,11 +6,14 @@ Rode com `estoque-ia-gui` ou `python -m estoque_ia.gui`.
 from __future__ import annotations
 
 import ctypes
+import queue
+import threading
 import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
 from tkinter import scrolledtext
 
+from estoque_ia.agente import ErroClienteLLM, criar_agente
 from estoque_ia.config import Config, carregar_config
 from estoque_ia.ferramentas import FERRAMENTAS
 
@@ -55,10 +58,49 @@ def config_local() -> Config:
     return config
 
 
+def linha_ferramentas(chamadas) -> str:
+    """Resume as ferramentas de uma resposta para a linha de rodapé do chat."""
+    if not chamadas:
+        return "sem ferramenta"
+    partes = []
+    for chamada in chamadas:
+        if chamada.argumentos:
+            argumentos = ", ".join(f"{k}={v}" for k, v in chamada.argumentos.items())
+            partes.append(f"{chamada.nome}({argumentos})")
+        else:
+            partes.append(chamada.nome)
+    return " · ".join(partes)
+
+
+def executar(pergunta: str, config: Config, fila: "queue.Queue") -> None:
+    """Roda a pergunta fora da thread do Tk para a janela não congelar."""
+    agente = None
+    try:
+        agente = criar_agente(config)
+        resposta = agente.perguntar(pergunta)
+        fila.put(
+            {
+                "texto": resposta.texto,
+                "ferramentas": resposta.ferramentas_usadas,
+                "segundos": resposta.duracao_ms / 1000,
+                "incompleta": resposta.incompleta,
+            }
+        )
+    except ErroClienteLLM:
+        fila.put({"erro": "Ollama fora do ar. Rode `ollama serve` e tente de novo."})
+    except Exception as exc:
+        fila.put({"erro": f"Erro inesperado: {exc}"})
+    finally:
+        if agente is not None:
+            agente.conn.close()
+
+
 class Aplicativo:
     def __init__(self, raiz: tk.Tk, config: Config) -> None:
         self.raiz = raiz
         self.config = config
+        self.fila: "queue.Queue" = queue.Queue()
+        self.ocupado = False
         self._montar()
 
     def _montar(self) -> None:
@@ -265,24 +307,76 @@ class Aplicativo:
         )
         self.status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
 
+    def _enviar(self, pergunta: str | None = None) -> None:
+        if self.ocupado:
+            return
+        texto = (pergunta if pergunta is not None else self.entrada.get()).strip()
+        if not texto:
+            return
+        self.entrada.delete(0, "end")
+        self._usuario(texto)
+        self._ocupar()
+        threading.Thread(
+            target=executar,
+            args=(texto, self.config, self.fila),
+            daemon=True,
+        ).start()
+
     def _usuario(self, texto: str) -> None:
         self._escrever("você\n", "rotulo_usuario")
         self._escrever(texto + "\n\n", "usuario")
+
+    def _ocupar(self) -> None:
+        self.ocupado = True
+        self.entrada.configure(state="disabled")
+        self.botao.configure(state="disabled")
+        self.status.configure(text="consultando o modelo…", fg=CORES["destaque"])
+
+    def _liberar(self) -> None:
+        self.ocupado = False
+        self.entrada.configure(state="normal")
+        self.botao.configure(state="normal")
+        self.entrada.focus_set()
+
+    def _poll(self) -> None:
+        try:
+            while True:
+                self._resultado(self.fila.get_nowait())
+        except queue.Empty:
+            pass
+        self.raiz.after(120, self._poll)
+
+    def _resultado(self, resultado: dict) -> None:
+        self._liberar()
+        if "erro" in resultado:
+            self._erro(resultado["erro"])
+            return
+        self._bot(resultado)
+
+    def _bot(self, resultado: dict) -> None:
+        self._escrever("estoque ia\n", "rotulo_bot")
+        self._escrever(resultado["texto"].strip() + "\n", "bot")
+        self._ferramenta(resultado["ferramentas"], resultado["segundos"])
+        self._escrever("\n", "bot")
+        self.status.configure(
+            text=f"pronto · {resultado['segundos']:.1f}s", fg=CORES["fraco"]
+        )
+
+    def _ferramenta(self, chamadas, segundos: float) -> None:
+        if not chamadas:
+            return
+        self._escrever(f"  {linha_ferramentas(chamadas)} · {segundos:.1f}s\n", "ferramenta")
+
+    def _erro(self, mensagem: str) -> None:
+        self._escrever("falha\n", "rotulo_bot")
+        self._escrever(mensagem + "\n\n", "erro")
+        self.status.configure(text="falhou", fg=CORES["erro"])
 
     def _escrever(self, texto: str, tag: str) -> None:
         self.chat.configure(state="normal")
         self.chat.insert("end", texto, tag)
         self.chat.configure(state="disabled")
         self.chat.see("end")
-
-    def _enviar(self, pergunta: str | None = None) -> None:
-        """Mostra a pergunta; a resposta do modelo entra no próximo commit."""
-        texto = (pergunta if pergunta is not None else self.entrada.get()).strip()
-        if not texto:
-            return
-        self.entrada.delete(0, "end")
-        self._usuario(texto)
-        self.status.configure(text="pronto", fg=CORES["fraco"])
 
 
 def main() -> int:
@@ -296,6 +390,7 @@ def main() -> int:
     raiz.geometry("1060x720")
     raiz.minsize(880, 560)
     app = Aplicativo(raiz, config_local())
+    raiz.after(120, app._poll)
     app.entrada.focus_set()
     raiz.mainloop()
     return 0
