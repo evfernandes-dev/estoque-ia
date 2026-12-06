@@ -8,14 +8,23 @@ from estoque_ia.ferramentas import FERRAMENTAS
 ERRO_OLLAMA = "Erro ao consultar o Ollama. Verifique se ele está em execução."
 
 
+def _resumo_chamada(chamada) -> str:
+    """Mostra a ferramenta e os argumentos que o modelo mandou."""
+    if not chamada.argumentos:
+        return chamada.nome
+    argumentos = ", ".join(f"{chave}={valor}" for chave, valor in chamada.argumentos.items())
+    return f"{chamada.nome}({argumentos})"
+
+
 def _imprimir_resposta(resposta, mostrar_ferramentas: bool) -> None:
     print(resposta.texto)
 
     if not mostrar_ferramentas:
         return
 
-    nomes = ", ".join(chamada.nome for chamada in resposta.ferramentas_usadas) or "nenhuma"
-    print(f"[ferramentas: {nomes}]")
+    nomes = ", ".join(_resumo_chamada(chamada) for chamada in resposta.ferramentas_usadas)
+    nomes = nomes or "nenhuma"
+    print(f"[ferramentas: {nomes} | {resposta.duracao_ms / 1000:.1f}s]")
 
 
 def main(argv: list[str] | None = None) -> int:

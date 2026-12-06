@@ -4,37 +4,56 @@ import pytest
 
 from estoque_ia import cli
 from estoque_ia.agente import Agente, ErroAgente, ErroClienteLLM
-from tests.fakes import FakeOllama
+from tests.fakes import FakeOllama, resposta_ferramenta, resposta_texto
 
 
 @pytest.fixture
 def agente(conn):
-    return Agente(
-        conn,
-        FakeOllama([]),
-        modelo="fake",
-        hoje=date(2026, 6, 15),
-    )
+    """Fábrica de agentes com respostas roteirizadas do modelo."""
+
+    def criar(*respostas):
+        return Agente(
+            conn,
+            FakeOllama(list(respostas)),
+            modelo="fake",
+            hoje=date(2026, 6, 15),
+        )
+
+    return criar
 
 
 def test_perguntar(monkeypatch, capsys, agente):
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = agente(
+        resposta_ferramenta("abaixo_do_minimo", {}),
+        resposta_texto("Dipirona está abaixo do mínimo."),
+    )
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
 
     assert cli.main(["perguntar", "Quais itens estão abaixo do mínimo?"]) == 0
     assert "Dipirona" in capsys.readouterr().out
 
 
 def test_perguntar_mostra_ferramentas(monkeypatch, capsys, agente):
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = agente(
+        resposta_ferramenta("itens_vencendo", {"dias": 30}),
+        resposta_texto("Quatro lotes vencem em 30 dias."),
+    )
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
 
     assert (
-        cli.main(["perguntar", "O que vence nos próximos 30 dias?", "--mostrar-ferramentas"]) == 0
+        cli.main(["perguntar", "O que vence nos próximos 30 dias?", "--mostrar-ferramentas"])
+        == 0
     )
-    assert "[ferramentas: itens_vencendo]" in capsys.readouterr().out
+    saida = capsys.readouterr().out
+    assert "[ferramentas: itens_vencendo(dias=30) |" in saida
 
 
 def test_chat_responde_e_sai(monkeypatch, capsys, agente):
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = agente(
+        resposta_ferramenta("itens_vencendo", {"dias": 30}),
+        resposta_texto("Paracetamol vence primeiro."),
+    )
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
     respostas = iter(["O que vence nos próximos 30 dias?", "sair"])
     monkeypatch.setattr("builtins.input", lambda _: next(respostas))
 
@@ -43,15 +62,18 @@ def test_chat_responde_e_sai(monkeypatch, capsys, agente):
 
 
 def test_chat_ignora_linha_vazia(monkeypatch, capsys, agente):
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = agente()
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
     respostas = iter(["", "sair"])
     monkeypatch.setattr("builtins.input", lambda _: next(respostas))
 
     assert cli.main(["chat"]) == 0
+    assert fake.cliente.chamadas == []
 
 
 def test_chat_encerra_com_eof(monkeypatch, agente):
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = agente()
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
 
     def eof(_):
         raise EOFError
@@ -74,7 +96,8 @@ def test_ferramentas_nao_precisa_de_banco(monkeypatch, capsys):
 
 
 def test_pergunta_invalida_retorna_um(monkeypatch, capsys, agente):
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = agente()
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
 
     assert cli.main(["perguntar", "   "]) == 1
     assert "Traceback" not in capsys.readouterr().err
@@ -95,8 +118,8 @@ def test_erro_do_ollama_retorna_tres(monkeypatch, capsys, conn):
         def criar_mensagem(self, **kwargs):
             raise ErroClienteLLM("fora do ar")
 
-    agente = Agente(conn, ClienteComErro([]), modelo="fake", hoje=date(2026, 6, 15))
-    monkeypatch.setattr(cli, "criar_agente", lambda config: agente)
+    fake = Agente(conn, ClienteComErro([]), modelo="fake", hoje=date(2026, 6, 15))
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
 
     assert cli.main(["perguntar", "Oi"]) == 3
     erro = capsys.readouterr().err
