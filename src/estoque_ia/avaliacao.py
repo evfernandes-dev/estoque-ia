@@ -11,6 +11,7 @@ import argparse
 import json
 import time
 from datetime import datetime
+from pathlib import Path
 
 from estoque_ia.agente import VERSAO_PROMPT, criar_agente
 from estoque_ia.config import carregar_config
@@ -178,10 +179,31 @@ def executar_caso(agente, caso: dict) -> dict:
     return resultado
 
 
+def montar_relatorio(dados_execucao: dict, resultados: list[dict]) -> dict:
+    """Junta metadados, resumo e casos para salvar ou imprimir em JSON."""
+    total = len(resultados)
+    return {
+        "execucao": dados_execucao,
+        "resumo": {
+            "acertos": sum(1 for r in resultados if r["ok"]),
+            "ferramentas_ok": sum(1 for r in resultados if r["ferramenta_ok"]),
+            "fatos_ok": sum(1 for r in resultados if r["fatos_ok"]),
+            "total": total,
+            "latencia_media": round(
+                sum(r["segundos"] for r in resultados) / total, 1
+            )
+            if total
+            else 0.0,
+        },
+        "casos": resultados,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="estoque-ia-avaliacao")
     parser.add_argument("--modelo", help="modelo do Ollama (padrão: OLLAMA_MODEL)")
     parser.add_argument("--json", action="store_true", help="imprime os resultados em JSON")
+    parser.add_argument("--salvar", metavar="ARQUIVO", help="grava o relatório em JSON")
     args = parser.parse_args(argv)
 
     config = carregar_config()
@@ -206,14 +228,21 @@ def main(argv: list[str] | None = None) -> int:
         if resultado.get("erro"):
             print(f"      erro: {resultado['erro']}")
 
-    total = len(resultados)
-    acertos = sum(r["ok"] for r in resultados)
-    ferramentas_ok = sum(r["ferramenta_ok"] for r in resultados)
-    fatos_ok = sum(r["fatos_ok"] for r in resultados)
-    media = sum(r["segundos"] for r in resultados) / total
+    relatorio = montar_relatorio(dados_execucao, resultados)
+    total = relatorio["resumo"]["total"]
+    acertos = relatorio["resumo"]["acertos"]
+    ferramentas_ok = relatorio["resumo"]["ferramentas_ok"]
+    fatos_ok = relatorio["resumo"]["fatos_ok"]
+    media = relatorio["resumo"]["latencia_media"]
+
+    if args.salvar:
+        Path(args.salvar).write_text(
+            json.dumps(relatorio, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        print(f"relatorio salvo em {args.salvar}")
 
     if args.json:
-        print(json.dumps(resultados, ensure_ascii=False, indent=2))
+        print(json.dumps(relatorio, ensure_ascii=False, indent=2))
     else:
         print()
         print(

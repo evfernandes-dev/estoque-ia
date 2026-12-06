@@ -2,7 +2,13 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from estoque_ia.avaliacao import CASOS, executar_caso, metadados, pontuar
+from estoque_ia.avaliacao import (
+    CASOS,
+    executar_caso,
+    metadados,
+    montar_relatorio,
+    pontuar,
+)
 from estoque_ia.config import Config
 from estoque_ia.ferramentas import EXECUTORES
 
@@ -79,6 +85,22 @@ def test_metadados_identificam_a_execucao():
     assert dados["versao_prompt"]
     assert dados["casos"] == 20
     datetime.fromisoformat(dados["data"])
+
+
+def test_relatorio_tem_resumo_e_execucao():
+    resultados = [
+        {"ok": True, "ferramenta_ok": True, "fatos_ok": True, "segundos": 10.0},
+        {"ok": False, "ferramenta_ok": False, "fatos_ok": True, "segundos": 20.0},
+    ]
+
+    relatorio = montar_relatorio({"modelo": "m"}, resultados)
+
+    assert relatorio["execucao"]["modelo"] == "m"
+    assert relatorio["resumo"]["acertos"] == 1
+    assert relatorio["resumo"]["ferramentas_ok"] == 1
+    assert relatorio["resumo"]["fatos_ok"] == 2
+    assert relatorio["resumo"]["total"] == 2
+    assert relatorio["resumo"]["latencia_media"] == 15.0
 
 
 def test_erro_do_modelo_vira_falha_do_caso():
