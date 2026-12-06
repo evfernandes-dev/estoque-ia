@@ -24,11 +24,19 @@ pip install -e ".[dev]"
 python -m estoque_ia.seed --force
 estoque-ia perguntar "O que vence nos próximos 30 dias?"
 estoque-ia chat
+estoque-ia-gui
 ```
+
+`estoque-ia-gui` opens the same chat in a Tkinter window (shortcuts + tool name and
+latency per answer).
 
 ## Evaluation and tests
 
 ```bash
-python -m estoque_ia.avaliacao
+python -m estoque_ia.avaliacao --salvar avaliacao.json
 pytest -q
 ```
+
+The JSON records model, temperature, prompt version and each case. Add `--trace`
+to `perguntar`/`chat` to print one line per model iteration (tool, arguments, ms),
+or use the "detalhes" button in the GUI.
