@@ -48,6 +48,20 @@ def test_perguntar_mostra_ferramentas(monkeypatch, capsys, agente):
     assert "[ferramentas: itens_vencendo(dias=30) |" in saida
 
 
+def test_perguntar_mostra_trace(monkeypatch, capsys, agente):
+    fake = agente(
+        resposta_ferramenta("itens_vencendo", {"dias": 30}),
+        resposta_texto("Quatro lotes vencem."),
+    )
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
+
+    assert cli.main(["perguntar", "O que vence?", "--trace"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "[trace] [1]" in saida
+    assert "itens_vencendo(dias=30)" in saida
+
+
 def test_chat_responde_e_sai(monkeypatch, capsys, agente):
     fake = agente(
         resposta_ferramenta("itens_vencendo", {"dias": 30}),
