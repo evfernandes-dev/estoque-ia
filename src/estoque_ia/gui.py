@@ -101,6 +101,7 @@ class Aplicativo:
         self.config = config
         self.fila: "queue.Queue" = queue.Queue()
         self.ocupado = False
+        self.botoes: list[tk.Button] = []
         self._montar()
 
     def _montar(self) -> None:
@@ -165,7 +166,7 @@ class Aplicativo:
         ).pack(fill="x", padx=14, pady=(14, 6))
 
         for titulo, pergunta in EXEMPLOS:
-            tk.Button(
+            botao = tk.Button(
                 lado,
                 text=titulo,
                 command=lambda q=pergunta: self._enviar(q),
@@ -180,7 +181,9 @@ class Aplicativo:
                 pady=6,
                 font=FONTES["botao"],
                 cursor="hand2",
-            ).pack(fill="x", padx=8, pady=2)
+            )
+            botao.pack(fill="x", padx=8, pady=2)
+            self.botoes.append(botao)
 
         tk.Label(
             lado,
@@ -330,12 +333,16 @@ class Aplicativo:
         self.ocupado = True
         self.entrada.configure(state="disabled")
         self.botao.configure(state="disabled")
+        for botao in self.botoes:
+            botao.configure(state="disabled")
         self.status.configure(text="consultando o modelo…", fg=CORES["destaque"])
 
     def _liberar(self) -> None:
         self.ocupado = False
         self.entrada.configure(state="normal")
         self.botao.configure(state="normal")
+        for botao in self.botoes:
+            botao.configure(state="normal")
         self.entrada.focus_set()
 
     def _poll(self) -> None:
@@ -357,6 +364,8 @@ class Aplicativo:
         self._escrever("estoque ia\n", "rotulo_bot")
         self._escrever(resultado["texto"].strip() + "\n", "bot")
         self._ferramenta(resultado["ferramentas"], resultado["segundos"])
+        if resultado.get("incompleta"):
+            self._escrever("  (parou no limite de iterações)\n", "ferramenta")
         self._escrever("\n", "bot")
         self.status.configure(
             text=f"pronto · {resultado['segundos']:.1f}s", fg=CORES["fraco"]
