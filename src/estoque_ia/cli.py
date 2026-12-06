@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from estoque_ia.agente import ErroClienteLLM, criar_agente
+from estoque_ia.agente import ErroClienteLLM, criar_agente, formatar_trace
 from estoque_ia.config import carregar_config
 from estoque_ia.ferramentas import FERRAMENTAS
 
@@ -16,8 +16,14 @@ def _resumo_chamada(chamada) -> str:
     return f"{chamada.nome}({argumentos})"
 
 
-def _imprimir_resposta(resposta, mostrar_ferramentas: bool) -> None:
+def _imprimir_resposta(
+    resposta, mostrar_ferramentas: bool, mostrar_trace: bool = False
+) -> None:
     print(resposta.texto)
+
+    if mostrar_trace:
+        for linha in formatar_trace(resposta.trace):
+            print(f"[trace] {linha}")
 
     if not mostrar_ferramentas:
         return
@@ -35,9 +41,11 @@ def main(argv: list[str] | None = None) -> int:
     p_perg = sub.add_parser("perguntar")
     p_perg.add_argument("texto")
     p_perg.add_argument("--mostrar-ferramentas", action="store_true")
+    p_perg.add_argument("--trace", action="store_true")
 
     p_chat = sub.add_parser("chat")
     p_chat.add_argument("--mostrar-ferramentas", action="store_true")
+    p_chat.add_argument("--trace", action="store_true")
 
     sub.add_parser("ferramentas")
 
@@ -67,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             print(ERRO_OLLAMA, file=sys.stderr)
             return 3
 
-        _imprimir_resposta(resposta, args.mostrar_ferramentas)
+        _imprimir_resposta(resposta, args.mostrar_ferramentas, args.trace)
         return 0
 
     if args.cmd == "chat":
@@ -92,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(ERRO_OLLAMA, file=sys.stderr)
                 continue
 
-            _imprimir_resposta(resposta, args.mostrar_ferramentas)
+            _imprimir_resposta(resposta, args.mostrar_ferramentas, args.trace)
 
         return 0
 
