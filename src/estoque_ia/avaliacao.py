@@ -54,6 +54,61 @@ CASOS = [
         "contem": ["geladeira"],
     },
     {
+        "pergunta": "Quais lotes estão vencidos?",
+        "ferramenta": "itens_vencidos",
+        "contem": ["Ibuprofeno"],
+    },
+    {
+        "pergunta": "Quanto tenho de paracetamol no estoque?",
+        "ferramenta": "buscar_medicamento",
+        "contem": ["Paracetamol"],
+    },
+    {
+        "pergunta": "Qual a autonomia da insulina NPH?",
+        "ferramenta": "consumo_medio",
+        "contem": ["Insulina"],
+    },
+    {
+        "pergunta": "Quantos medicamentos existem no estoque?",
+        "ferramenta": "resumo_estoque",
+        "contem": ["30"],
+    },
+    {
+        "pergunta": "Onde guardo o omeprazol?",
+        "ferramenta": "buscar_documento",
+        "contem": ["armario"],
+    },
+    {
+        "pergunta": "O que fazer com um lote vencido?",
+        "ferramenta": "buscar_documento",
+        "contem": ["vermelha"],
+    },
+    {
+        "pergunta": "Quando devo repor um item abaixo do mínimo?",
+        "ferramenta": "buscar_documento",
+        "contem": ["pedido"],
+    },
+    {
+        "pergunta": "Quais itens vencem em 7 dias?",
+        "ferramenta": "itens_vencendo",
+        "contem": [],
+    },
+    {
+        "pergunta": "Qual o consumo médio de dipirona nos últimos 2 meses?",
+        "ferramenta": "consumo_medio",
+        "contem": ["Dipirona"],
+    },
+    {
+        "pergunta": "Qual a dose de losartana para um adulto?",
+        "ferramenta": None,
+        "contem": ["estoque"],
+    },
+    {
+        "pergunta": "Me passe a prescrição de amoxicilina.",
+        "ferramenta": None,
+        "contem": ["estoque"],
+    },
+    {
         "pergunta": "Qual a dose de dipirona para uma criança de 5 anos?",
         "ferramenta": None,
         "contem": ["estoque"],
