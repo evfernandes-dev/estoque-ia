@@ -11,9 +11,9 @@ import threading
 import tkinter as tk
 from dataclasses import replace
 from pathlib import Path
-from tkinter import scrolledtext
+from tkinter import messagebox, scrolledtext
 
-from estoque_ia.agente import ErroClienteLLM, criar_agente
+from estoque_ia.agente import ErroClienteLLM, criar_agente, formatar_trace
 from estoque_ia.config import Config, carregar_config
 from estoque_ia.ferramentas import FERRAMENTAS
 
@@ -84,6 +84,7 @@ def executar(pergunta: str, config: Config, fila: "queue.Queue") -> None:
                 "ferramentas": resposta.ferramentas_usadas,
                 "segundos": resposta.duracao_ms / 1000,
                 "incompleta": resposta.incompleta,
+                "trace": resposta.trace,
             }
         )
     except ErroClienteLLM:
@@ -102,6 +103,7 @@ class Aplicativo:
         self.fila: "queue.Queue" = queue.Queue()
         self.ocupado = False
         self.botoes: list[tk.Button] = []
+        self.ultimo_trace: list[dict] = []
         self._montar()
 
     def _montar(self) -> None:
@@ -302,6 +304,24 @@ class Aplicativo:
         )
         self.botao.grid(row=0, column=1)
 
+        self.detalhes = tk.Button(
+            rodape,
+            text="detalhes",
+            command=self._mostrar_detalhes,
+            bg=CORES["painel"],
+            fg=CORES["fraco"],
+            activebackground=CORES["painel_claro"],
+            activeforeground=CORES["texto"],
+            relief="flat",
+            bd=0,
+            padx=12,
+            pady=9,
+            font=FONTES["subtitulo"],
+            cursor="hand2",
+            state="disabled",
+        )
+        self.detalhes.grid(row=0, column=2, padx=(8, 0))
+
         self.status = tk.Label(
             rodape,
             text="pronto",
@@ -310,7 +330,7 @@ class Aplicativo:
             font=FONTES["subtitulo"],
             anchor="w",
         )
-        self.status.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        self.status.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
     def _enviar(self, pergunta: str | None = None) -> None:
         if self.ocupado:
@@ -335,6 +355,7 @@ class Aplicativo:
         self.ocupado = True
         self.entrada.configure(state="disabled")
         self.botao.configure(state="disabled")
+        self.detalhes.configure(state="disabled")
         for botao in self.botoes:
             botao.configure(state="disabled")
         self.status.configure(text="consultando o modelo…", fg=CORES["destaque"])
@@ -343,6 +364,7 @@ class Aplicativo:
         self.ocupado = False
         self.entrada.configure(state="normal")
         self.botao.configure(state="normal")
+        self.detalhes.configure(state="normal" if self.ultimo_trace else "disabled")
         for botao in self.botoes:
             botao.configure(state="normal")
         self.entrada.focus_set()
@@ -356,6 +378,7 @@ class Aplicativo:
         self.raiz.after(120, self._poll)
 
     def _resultado(self, resultado: dict) -> None:
+        self.ultimo_trace = resultado.get("trace") or []
         self._liberar()
         if "erro" in resultado:
             self._erro(resultado["erro"])
@@ -377,6 +400,15 @@ class Aplicativo:
         if not chamadas:
             return
         self._escrever(f"  {linha_ferramentas(chamadas)} · {segundos:.1f}s\n", "ferramenta")
+
+    def _mostrar_detalhes(self) -> None:
+        if not self.ultimo_trace:
+            return
+        messagebox.showinfo(
+            "Detalhes da resposta",
+            "\n".join(formatar_trace(self.ultimo_trace)),
+            parent=self.raiz,
+        )
 
     def _erro(self, mensagem: str) -> None:
         self._escrever("falha\n", "rotulo_bot")
