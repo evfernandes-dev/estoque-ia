@@ -21,6 +21,9 @@ from estoque_ia.config import Config
 from estoque_ia.db import conectar
 from estoque_ia.ferramentas import FERRAMENTAS, executar_ferramenta
 
+# Sobe esse número sempre que o prompt de sistema mudar, para comparar execuções.
+VERSAO_PROMPT = "v1"
+
 
 class ErroAgente(RuntimeError):
     pass
