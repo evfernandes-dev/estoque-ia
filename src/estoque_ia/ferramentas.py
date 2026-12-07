@@ -169,6 +169,9 @@ def buscar_medicamento(
                     "dias_para_vencer": dias_para_vencer,
                 }
             )
+                    # O lote continua no histórico, mas só pode ser dispensado
+                    # se não venceu e ainda tem quantidade.
+                    "disponivel": dias_para_vencer >= 0 and lote["quantidade"] > 0,
         resultado_meds.append(
             {
                 "id": med["id"],
