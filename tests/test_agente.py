@@ -56,6 +56,8 @@ def test_fluxo_tool_call(conn):
 
     data = json.loads(msgs[2]["content"])
     assert data["total_lotes"] == 4
+    assert msgs[2]["tool_name"] == "itens_vencendo"
+    assert "name" not in msgs[2]
 
 
 def test_duas_tool_calls_na_mesma_resposta(conn):

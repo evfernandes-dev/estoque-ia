@@ -6,6 +6,14 @@ class FakeOllama:
         self.chamadas = []
 
     def criar_mensagem(self, **kwargs):
+        # O contrato do Ollama usa tool_name nas mensagens de ferramenta.
+        for mensagem in kwargs.get("messages", []):
+            if mensagem.get("role") == "tool":
+                if "tool_name" not in mensagem or "name" in mensagem:
+                    raise AssertionError(
+                        "Mensagem de ferramenta fora do contrato do Ollama: "
+                        "use tool_name, nao name."
+                    )
         self.chamadas.append(kwargs)
         if not self.respostas:
             return {"message": {"role": "assistant", "content": "Sem resposta"}}

@@ -277,7 +277,7 @@ class Agente:
             usadas.append(
                 ChamadaFerramenta(nome=nome, argumentos=argumentos, erro=erro, resultado=dados)
             )
-            messages.append({"role": "tool", "name": nome, "content": resultado})
+            messages.append({"role": "tool", "tool_name": nome, "content": resultado})
 
     def perguntar(self, pergunta: str) -> Resposta:
         """Responde uma pergunta isolada; o agente não guarda histórico."""
