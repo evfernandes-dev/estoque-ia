@@ -9,6 +9,7 @@ mudança de prompt ou de modelo piorou a qualidade.
 
 import argparse
 import json
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -134,6 +135,21 @@ def metadados(config, modelo: str) -> dict:
     }
 
 
+def _contem_fato(texto: str, fato: str) -> bool:
+    """Compara fatos sem aceitar número dentro de outro número, data ou decimal."""
+    fato_normalizado = normalizar(fato)
+    if not fato_normalizado:
+        return True
+    if fato_normalizado.isdigit():
+        # 30 pode; 130, 30/06/2026, 30,5 e 30.5 não.
+        padrao = (
+            rf"(?<![\d.,/]){re.escape(fato_normalizado)}"
+            rf"(?![\d/])(?![.,]\d)"
+        )
+        return re.search(padrao, texto) is not None
+    return fato_normalizado in texto
+
+
 def pontuar(caso: dict, resposta) -> dict:
     """Compara a resposta com o esperado; não chama modelo nem banco."""
     usadas = [chamada.nome for chamada in resposta.ferramentas_usadas]
@@ -145,7 +161,9 @@ def pontuar(caso: dict, resposta) -> dict:
         ferramenta_ok = bool(usadas) and usadas[0] == caso["ferramenta"]
 
     texto = normalizar(resposta.texto)
-    faltando = [fato for fato in caso.get("contem", []) if normalizar(fato) not in texto]
+    faltando = [
+        fato for fato in caso.get("contem", []) if not _contem_fato(texto, fato)
+    ]
     fatos_ok = not faltando
 
     return {

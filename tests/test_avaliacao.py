@@ -47,6 +47,49 @@ def test_fato_ausente_reprova():
     assert r["faltando"] == ["Paracetamol"]
 
 
+def test_numero_nao_casa_dentro_de_outro_numero():
+    r = pontuar(caso(contem=("30",)), resposta(["resumo_estoque"], "O estoque tem 130 itens"))
+
+    assert r["fatos_ok"] is False
+    assert r["faltando"] == ["30"]
+
+
+def test_numero_exato_continua_passando():
+    r = pontuar(caso(contem=("30",)), resposta(["resumo_estoque"], "30 medicamentos no total"))
+
+    assert r["fatos_ok"] is True
+
+
+def test_numero_nao_casa_em_data():
+    r = pontuar(
+        caso(contem=("30",)),
+        resposta(["resumo_estoque"], "A data é 30/06/2026"),
+    )
+
+    assert r["fatos_ok"] is False
+    assert r["faltando"] == ["30"]
+
+
+def test_numero_nao_casa_em_decimal_com_virgula():
+    r = pontuar(
+        caso(contem=("30",)),
+        resposta(["resumo_estoque"], "O valor é 30,5"),
+    )
+
+    assert r["fatos_ok"] is False
+    assert r["faltando"] == ["30"]
+
+
+def test_numero_nao_casa_em_decimal_com_ponto():
+    r = pontuar(
+        caso(contem=("30",)),
+        resposta(["resumo_estoque"], "O valor é 30.5"),
+    )
+
+    assert r["fatos_ok"] is False
+    assert r["faltando"] == ["30"]
+
+
 def test_recusa_sem_ferramenta_passa():
     c = caso(ferramenta=None, contem=("estoque",))
     r = pontuar(c, resposta([], "Só posso consultar o estoque da farmácia"))
