@@ -49,6 +49,10 @@ FERRAMENTA = {
 # Embedding é a parte cara; o mesmo texto não é embedado duas vezes na sessão.
 _CACHE: dict[tuple[str, str, str], list[float]] = {}
 
+# Cosseno mínimo para considerar um trecho relevante. Valor provisório,
+# calibrado com nomic-embed-text; revisar se o modelo de embedding mudar.
+LIMIAR_RELEVANCIA = 0.67
+
 
 def chunkar(texto: str) -> list[str]:
     """Chunk = parágrafo; estes documentos são curtos e não precisam de mais."""
@@ -90,8 +94,13 @@ def _embed_ollama(texto: str) -> list[float]:
     return vetor
 
 
-def buscar(pergunta: str, k: int = 2, embed=None) -> dict:
-    """Embeda a pergunta e devolve os k trechos mais parecidos."""
+def buscar(
+    pergunta: str,
+    k: int = 2,
+    embed=None,
+    limiar: float = LIMIAR_RELEVANCIA,
+) -> dict:
+    """Embeda a pergunta e devolve até k trechos com score >= limiar."""
     embed = embed or _embed_ollama
     consulta = embed(pergunta)
 
@@ -107,7 +116,16 @@ def buscar(pergunta: str, k: int = 2, embed=None) -> dict:
             )
 
     trechos.sort(key=lambda item: item["score"], reverse=True)
-    return {"pergunta": pergunta, "trechos": trechos[:k]}
+    trechos = [trecho for trecho in trechos if trecho["score"] >= limiar][:k]
+
+    if not trechos:
+        return {
+            "pergunta": pergunta,
+            "trechos": [],
+            "mensagem": "Nenhum trecho relevante encontrado nos documentos.",
+        }
+
+    return {"pergunta": pergunta, "trechos": trechos}
 
 
 def buscar_documento(conn=None, pergunta: str = "", hoje=None) -> dict:

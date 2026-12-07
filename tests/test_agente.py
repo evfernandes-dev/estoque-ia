@@ -304,6 +304,31 @@ def test_falha_no_embedding_nao_derruba_o_agente(conn, monkeypatch):
     assert r.texto == "Nao consegui consultar os documentos."
 
 
+def test_ausencia_de_contexto_nao_marca_erro(conn, monkeypatch):
+    monkeypatch.setattr(
+        "estoque_ia.rag.buscar",
+        lambda pergunta: {
+            "pergunta": pergunta,
+            "trechos": [],
+            "mensagem": "Nenhum trecho relevante encontrado nos documentos.",
+        },
+    )
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("buscar_documento", {"pergunta": "fora do escopo"}),
+            resposta_texto("Nao encontrei contexto suficiente."),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("Pergunta fora do escopo")
+
+    assert len(r.ferramentas_usadas) == 1
+    assert r.ferramentas_usadas[0].erro is False
+    assert r.ferramentas_usadas[0].resultado["trechos"] == []
+    assert r.texto == "Nao encontrei contexto suficiente."
+
+
 def test_criar_agente_passa_config_para_o_cliente(tmp_path):
     db = tmp_path / "t.db"
     conexao = conectar(db)

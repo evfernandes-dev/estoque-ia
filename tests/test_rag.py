@@ -40,6 +40,87 @@ def test_buscar_limita_k():
     assert resultado["trechos"][0]["documento"] == "descarte"
 
 
+def embed_com_score(score):
+    """Todos os trechos têm o mesmo cosseno controlado com a pergunta."""
+    vetor_doc = [score, math.sqrt(max(0.0, 1 - score**2))]
+
+    def embed(texto):
+        if texto == "pergunta":
+            return [1.0, 0.0]
+        return vetor_doc
+
+    return embed
+
+
+def test_buscar_sem_relevancia_retorna_lista_vazia():
+    resultado = rag.buscar("pergunta", k=2, embed=embed_com_score(0.0), limiar=0.67)
+
+    assert resultado["trechos"] == []
+    assert "mensagem" in resultado
+    assert "estoque" not in resultado["mensagem"].lower()
+    assert "vazio" not in resultado["mensagem"].lower()
+
+
+def test_buscar_relevante_retorna_trecho():
+    resultado = rag.buscar("pergunta", k=2, embed=embed_com_score(1.0), limiar=0.67)
+
+    assert resultado["trechos"]
+    assert resultado["trechos"][0]["score"] == 1.0
+    assert "mensagem" not in resultado
+
+
+def test_buscar_score_exatamente_no_limiar_passa():
+    resultado = rag.buscar("pergunta", k=1, embed=embed_com_score(0.67), limiar=0.67)
+
+    assert len(resultado["trechos"]) == 1
+    assert resultado["trechos"][0]["score"] == 0.67
+
+
+def test_buscar_score_abaixo_do_limiar_nao_passa():
+    resultado = rag.buscar("pergunta", k=2, embed=embed_com_score(0.66), limiar=0.67)
+
+    assert resultado["trechos"] == []
+
+
+def test_buscar_retorna_so_um_quando_apenas_um_passa():
+    trecho_bom = rag.chunkar(rag.DOCUMENTOS["armazenamento"])[0]
+
+    def embed(texto):
+        if texto in ("pergunta", trecho_bom):
+            return [1.0, 0.0]
+        return [0.0, 1.0]
+
+    resultado = rag.buscar("pergunta", k=2, embed=embed, limiar=0.67)
+
+    assert len(resultado["trechos"]) == 1
+    assert resultado["trechos"][0]["documento"] == "armazenamento"
+
+
+def test_buscar_falha_de_embedding_continua_erro():
+    def explode(texto):
+        raise RuntimeError("falha no embedding")
+
+    with pytest.raises(RuntimeError):
+        rag.buscar("pergunta", embed=explode, limiar=0.67)
+
+
+def test_buscar_documento_sem_contexto_nao_e_erro(monkeypatch):
+    monkeypatch.setattr(
+        rag,
+        "buscar",
+        lambda pergunta: {
+            "pergunta": pergunta,
+            "trechos": [],
+            "mensagem": "Nenhum trecho relevante encontrado nos documentos.",
+        },
+    )
+
+    resultado = rag.buscar_documento(pergunta="fora do escopo")
+
+    assert resultado["trechos"] == []
+    assert "mensagem" in resultado
+
+
 def test_buscar_documento_recusa_pergunta_vazia():
     with pytest.raises(ValueError):
         rag.buscar_documento(pergunta="   ")
