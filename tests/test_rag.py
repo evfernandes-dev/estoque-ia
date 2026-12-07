@@ -1,3 +1,7 @@
+import json
+import math
+from urllib.error import URLError
+
 import pytest
 
 from estoque_ia import rag
@@ -44,3 +48,57 @@ def test_buscar_documento_recusa_pergunta_vazia():
 def test_ferramenta_tem_schema_minimo():
     assert rag.FERRAMENTA["name"] == "buscar_documento"
     assert rag.FERRAMENTA["input_schema"]["required"] == ["pergunta"]
+
+
+class RespostaFake:
+    def __init__(self, corpo):
+        self.corpo = corpo
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        pass
+
+    def read(self):
+        return self.corpo
+
+
+def test_embed_ollama_erro_de_rede_vira_runtimeerror(monkeypatch):
+    rag._CACHE.clear()
+
+    def explode(*args, **kwargs):
+        raise URLError("fora do ar")
+
+    monkeypatch.setattr("estoque_ia.rag.urlopen", explode)
+
+    with pytest.raises(RuntimeError):
+        rag._embed_ollama("texto-erro-rede")
+
+
+def test_embed_ollama_json_invalido_vira_runtimeerror(monkeypatch):
+    rag._CACHE.clear()
+    monkeypatch.setattr(
+        "estoque_ia.rag.urlopen", lambda *args, **kwargs: RespostaFake(b"{")
+    )
+
+    with pytest.raises(RuntimeError):
+        rag._embed_ollama("texto-json-invalido")
+
+
+def test_embed_ollama_reaproveita_cache(monkeypatch):
+    rag._CACHE.clear()
+    chamadas = []
+
+    def fake_urlopen(request, timeout):
+        chamadas.append(request)
+        return RespostaFake(json.dumps({"embedding": [1.0, 2.0]}).encode("utf-8"))
+
+    monkeypatch.setattr("estoque_ia.rag.urlopen", fake_urlopen)
+
+    primeiro = rag._embed_ollama("texto-cache")
+    segundo = rag._embed_ollama("texto-cache")
+
+    assert primeiro == [1.0, 2.0]
+    assert segundo == [1.0, 2.0]
+    assert len(chamadas) == 1

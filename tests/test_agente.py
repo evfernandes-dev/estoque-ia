@@ -1,5 +1,7 @@
+import io
 import json
 from datetime import date
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -7,6 +9,7 @@ from estoque_ia.agente import (
     Agente,
     ClienteOllama,
     ErroAgente,
+    ErroClienteLLM,
     criar_agente,
     formatar_trace,
 )
@@ -396,6 +399,73 @@ def test_formatar_trace_vira_linha_legivel():
             "iteracao": 1,
             "ms_modelo": 1200,
             "tokens": {"prompt": 300, "resposta": 40},
+def _chamar_cliente():
+    return ClienteOllama().criar_mensagem(
+        model="m",
+        system="s",
+        messages=[{"role": "user", "content": "x"}],
+        tools=[],
+        max_tokens=10,
+    )
+
+
+def test_cliente_ollama_erro_http(monkeypatch):
+    def fake_urlopen(request, timeout):
+        raise HTTPError(request.full_url, 500, "erro", None, io.BytesIO(b"falha"))
+
+    monkeypatch.setattr("estoque_ia.agente.urlopen", fake_urlopen)
+
+    with pytest.raises(ErroClienteLLM) as exc:
+        _chamar_cliente()
+
+    assert "500" in str(exc.value)
+
+
+def test_cliente_ollama_erro_de_conexao(monkeypatch):
+    def fake_urlopen(request, timeout):
+        raise URLError("sem conexao")
+
+    monkeypatch.setattr("estoque_ia.agente.urlopen", fake_urlopen)
+
+    with pytest.raises(ErroClienteLLM) as exc:
+        _chamar_cliente()
+
+    assert "conectar" in str(exc.value)
+
+
+def test_cliente_ollama_timeout(monkeypatch):
+    def fake_urlopen(request, timeout):
+        raise TimeoutError("timeout")
+
+    monkeypatch.setattr("estoque_ia.agente.urlopen", fake_urlopen)
+
+    with pytest.raises(ErroClienteLLM) as exc:
+        _chamar_cliente()
+
+    assert "demorou" in str(exc.value)
+
+
+def test_cliente_ollama_json_invalido(monkeypatch):
+    class RespostaInvalida:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self):
+            return b"{"
+
+    monkeypatch.setattr(
+        "estoque_ia.agente.urlopen", lambda *args, **kwargs: RespostaInvalida()
+    )
+
+    with pytest.raises(ErroClienteLLM) as exc:
+        _chamar_cliente()
+
+    assert "invalida" in str(exc.value)
+
+
             "ferramentas": [
                 {
                     "ferramenta": "itens_vencendo",
