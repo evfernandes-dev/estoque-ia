@@ -167,13 +167,13 @@ def buscar_medicamento(
                     "quantidade": lote["quantidade"],
                     "validade": lote["validade"],
                     "dias_para_vencer": dias_para_vencer,
-                }
-            )
                     # O lote continua no histórico, mas só pode ser dispensado
                     # se não venceu e ainda tem quantidade.
                     "disponivel": dias_para_vencer >= 0 and lote["quantidade"] > 0,
         resultado_meds.append(
             {
+                }
+            )
                 "id": med["id"],
                 "nome": med["nome"],
                 "concentracao": med["concentracao"],
@@ -342,7 +342,7 @@ def consumo_medio(
 def sem_saida(
     conn: sqlite3.Connection, dias: int = 90, hoje: date | None = None
 ) -> dict:
-    """Medicamentos com estoque e sem nenhuma saída no período."""
+    """Separa itens parados de itens que nunca tiveram saída registrada."""
     hoje = _hoje(hoje)
     if not isinstance(dias, int) or isinstance(dias, bool) or dias < 1 or dias > 365:
         raise ErroFerramenta("dias deve ser um inteiro entre 1 e 365")
@@ -373,27 +373,45 @@ def sem_saida(
         ultima_saida = row["ultima_saida"]
         ultima_entrada = row["ultima_entrada"]
         # Se chegou lote novo depois da última saída, o item não está "parado".
-        if ultima_entrada is not None and (
-            ultima_saida is None or ultima_entrada > ultima_saida
-        ):
+        if ultima_entrada is not None and ultima_entrada > ultima_saida:
             continue
-        if ultima_saida is not None:
-            ultima_d = date.fromisoformat(ultima_saida)
-            if ultima_d >= data_limite:
-                continue
-            dias_sem_saida = (hoje - ultima_d).days
-        else:
-            dias_sem_saida = None
+
+        ultima_d = date.fromisoformat(ultima_saida)
+        if ultima_d >= data_limite:
+            continue
         itens.append(
             {
                 "medicamento": row["medicamento"],
+    itens_sem_historico = []
                 "estoque_atual": estoque_atual,
                 "ultima_saida": ultima_saida,
-                "dias_sem_saida": dias_sem_saida,
+                "dias_sem_saida": (hoje - ultima_d).days,
             }
         )
-    itens.sort(key=lambda x: (x["dias_sem_saida"] is None, -(x["dias_sem_saida"] or 0)))
-    return {"dias": dias, "total": len(itens), "itens": itens}
+
+
+    itens.sort(key=lambda item: -item["dias_sem_saida"])
+    itens_sem_historico.sort(key=lambda item: item["medicamento"])
+    return {
+        "dias": dias,
+        "total": len(itens),
+        "total_sem_historico": len(itens_sem_historico),
+        "itens": itens,
+        "itens_sem_historico": itens_sem_historico,
+    }
+
+        if ultima_saida is None:
+            # Nunca houve saída: não dá para afirmar há quantos dias está parado.
+            itens_sem_historico.append(
+                {
+                    "medicamento": row["medicamento"],
+                    "estoque_atual": estoque_atual,
+                    "ultima_saida": None,
+                    "dias_sem_saida": None,
+                }
+            )
+            continue
+
 
 
 def resumo_estoque(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
@@ -444,6 +462,7 @@ def _converter_inteiros(assinatura: inspect.Signature, argumentos: dict) -> dict
 
 
 def executar_ferramenta(
+        "total_sem_historico": sem["total_sem_historico"],
     conn: sqlite3.Connection,
     nome: str,
     argumentos: dict,
