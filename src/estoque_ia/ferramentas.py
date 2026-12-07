@@ -143,6 +143,8 @@ def buscar_medicamento(
         # A comparação é feita em Python porque o SQLite não ignora acentos.
         if alvo in normalizar(row["nome"]):
             candidatos.append(dict(row))
+    # Nome exato primeiro; a busca parcial continua trazendo os demais.
+    candidatos.sort(key=lambda med: normalizar(med["nome"]) != alvo)
     total_correspondencias = len(candidatos)
     candidatos = candidatos[:5]
     resultado_meds = []
@@ -170,10 +172,10 @@ def buscar_medicamento(
                     # O lote continua no histórico, mas só pode ser dispensado
                     # se não venceu e ainda tem quantidade.
                     "disponivel": dias_para_vencer >= 0 and lote["quantidade"] > 0,
-        resultado_meds.append(
-            {
                 }
             )
+        resultado_meds.append(
+            {
                 "id": med["id"],
                 "nome": med["nome"],
                 "concentracao": med["concentracao"],
@@ -308,10 +310,25 @@ def consumo_medio(
     busca = buscar_medicamento(conn, nome, hoje)
     if not busca["encontrado"] or busca["total_correspondencias"] == 0:
         return {"encontrado": False}
-    if busca["total_correspondencias"] > 1 or len(busca["medicamentos"]) > 1:
+
+    alvo = normalizar(nome)
+    exatos = [m for m in busca["medicamentos"] if normalizar(m["nome"]) == alvo]
+
+    if len(exatos) == 1:
+        med = exatos[0]
+    elif len(exatos) > 1:
+        # O banco pode permitir variações de caixa/acento; não escolher uma.
+        return {
+            "encontrado": True,
+            "ambiguo": True,
+            "opcoes": [m["nome"] for m in exatos],
+        }
+    elif busca["total_correspondencias"] > 1 or len(busca["medicamentos"]) > 1:
         opcoes = [m["nome"] for m in busca["medicamentos"]]
         return {"encontrado": True, "ambiguo": True, "opcoes": opcoes}
-    med = busca["medicamentos"][0]
+    else:
+        med = busca["medicamentos"][0]
+
     med_id = med["id"]
     data_ini = hoje - timedelta(days=meses * 30)
     cur = conn.cursor()
@@ -354,51 +371,31 @@ def sem_saida(
                (
                    SELECT MAX(data)
                    FROM movimentacoes mv
-                   WHERE mv.medicamento_id = m.id AND mv.tipo = 'saida'
+                   WHERE mv.medicamento_id = m.id
+                     AND mv.tipo = 'saida'
+                     AND mv.data <= ?
                ) as ultima_saida,
                (
                    SELECT MAX(data)
                    FROM movimentacoes mv
-                   WHERE mv.medicamento_id = m.id AND mv.tipo = 'entrada'
+                   WHERE mv.medicamento_id = m.id
+                     AND mv.tipo = 'entrada'
+                     AND mv.data <= ?
                ) as ultima_entrada
         FROM medicamentos m
         """,
+        (hoje.isoformat(), hoje.isoformat()),
     )
     itens = []
+    itens_sem_historico = []
     for row in cur.fetchall():
         # Lote vencido não conta como estoque disponível para dispensar.
         estoque_atual = _estoque_utilizavel(cur, row["id"], hoje)
         if estoque_atual <= 0:
             continue
+
         ultima_saida = row["ultima_saida"]
         ultima_entrada = row["ultima_entrada"]
-        # Se chegou lote novo depois da última saída, o item não está "parado".
-        if ultima_entrada is not None and ultima_entrada > ultima_saida:
-            continue
-
-        ultima_d = date.fromisoformat(ultima_saida)
-        if ultima_d >= data_limite:
-            continue
-        itens.append(
-            {
-                "medicamento": row["medicamento"],
-    itens_sem_historico = []
-                "estoque_atual": estoque_atual,
-                "ultima_saida": ultima_saida,
-                "dias_sem_saida": (hoje - ultima_d).days,
-            }
-        )
-
-
-    itens.sort(key=lambda item: -item["dias_sem_saida"])
-    itens_sem_historico.sort(key=lambda item: item["medicamento"])
-    return {
-        "dias": dias,
-        "total": len(itens),
-        "total_sem_historico": len(itens_sem_historico),
-        "itens": itens,
-        "itens_sem_historico": itens_sem_historico,
-    }
 
         if ultima_saida is None:
             # Nunca houve saída: não dá para afirmar há quantos dias está parado.
@@ -412,6 +409,31 @@ def sem_saida(
             )
             continue
 
+        # Se chegou lote novo depois da última saída, o item não está "parado".
+        if ultima_entrada is not None and ultima_entrada > ultima_saida:
+            continue
+
+        ultima_d = date.fromisoformat(ultima_saida)
+        if ultima_d >= data_limite:
+            continue
+        itens.append(
+            {
+                "medicamento": row["medicamento"],
+                "estoque_atual": estoque_atual,
+                "ultima_saida": ultima_saida,
+                "dias_sem_saida": (hoje - ultima_d).days,
+            }
+        )
+
+    itens.sort(key=lambda item: -item["dias_sem_saida"])
+    itens_sem_historico.sort(key=lambda item: item["medicamento"])
+    return {
+        "dias": dias,
+        "total": len(itens),
+        "total_sem_historico": len(itens_sem_historico),
+        "itens": itens,
+        "itens_sem_historico": itens_sem_historico,
+    }
 
 
 def resumo_estoque(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
@@ -423,6 +445,11 @@ def resumo_estoque(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
     # Só lotes que ainda têm quantidade contam, igual às demais listas.
     cur.execute("SELECT COUNT(*) as c FROM lotes WHERE quantidade > 0")
     total_lotes = cur.fetchone()["c"]
+    cur.execute(
+        "SELECT COUNT(*) as c FROM lotes WHERE quantidade > 0 AND validade >= ?",
+        (hoje.isoformat(),),
+    )
+    lotes_validos = cur.fetchone()["c"]
     abaix = abaixo_do_minimo(conn, hoje=hoje)
     venc = itens_vencendo(conn, dias=30, hoje=hoje)
     vencidos = itens_vencidos(conn, hoje=hoje)
@@ -430,10 +457,12 @@ def resumo_estoque(conn: sqlite3.Connection, hoje: date | None = None) -> dict:
     return {
         "total_medicamentos": total_medicamentos,
         "total_lotes": total_lotes,
+        "lotes_validos": lotes_validos,
         "abaixo_do_minimo": abaix["total"],
         "lotes_vencendo_30_dias": venc["total_lotes"],
         "lotes_vencidos": vencidos["total_lotes"],
         "sem_saida_90_dias": sem["total"],
+        "total_sem_historico": sem["total_sem_historico"],
     }
 
 
@@ -462,7 +491,6 @@ def _converter_inteiros(assinatura: inspect.Signature, argumentos: dict) -> dict
 
 
 def executar_ferramenta(
-        "total_sem_historico": sem["total_sem_historico"],
     conn: sqlite3.Connection,
     nome: str,
     argumentos: dict,
