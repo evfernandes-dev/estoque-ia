@@ -56,11 +56,11 @@ def test_fluxo_tool_call(conn):
 
     assert msgs[1]["role"] == "assistant"
     assert msgs[2]["role"] == "tool"
+    assert msgs[2]["tool_name"] == "itens_vencendo"
+    assert "name" not in msgs[2]
 
     data = json.loads(msgs[2]["content"])
     assert data["total_lotes"] == 4
-    assert msgs[2]["tool_name"] == "itens_vencendo"
-    assert "name" not in msgs[2]
 
 
 def test_duas_tool_calls_na_mesma_resposta(conn):
@@ -399,31 +399,6 @@ def test_cliente_ollama_chamadas(monkeypatch):
     assert payload["tools"][0]["function"]["name"] == FERRAMENTAS[0]["name"]
 
 
-def test_trace_registra_iteracao_e_ferramenta(conn):
-    llm = FakeOllama(
-        [
-            resposta_ferramenta("itens_vencendo", {"dias": 30}),
-            resposta_texto("Vencem 4"),
-        ]
-    )
-    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
-
-    r = ag.perguntar("O que vence?")
-
-    assert len(r.trace) == 2
-    assert r.trace[0]["iteracao"] == 1
-    assert r.trace[0]["ferramentas"][0]["ferramenta"] == "itens_vencendo"
-    assert r.trace[0]["ferramentas"][0]["argumentos"] == {"dias": 30}
-    assert r.trace[0]["ferramentas"][0]["ms"] >= 0
-    assert r.trace[1]["ferramentas"] == []
-
-
-def test_formatar_trace_vira_linha_legivel():
-    trace = [
-        {
-            "iteracao": 1,
-            "ms_modelo": 1200,
-            "tokens": {"prompt": 300, "resposta": 40},
 def _chamar_cliente():
     return ClienteOllama().criar_mensagem(
         model="m",
@@ -491,6 +466,31 @@ def test_cliente_ollama_json_invalido(monkeypatch):
     assert "invalida" in str(exc.value)
 
 
+def test_trace_registra_iteracao_e_ferramenta(conn):
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("itens_vencendo", {"dias": 30}),
+            resposta_texto("Vencem 4"),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("O que vence?")
+
+    assert len(r.trace) == 2
+    assert r.trace[0]["iteracao"] == 1
+    assert r.trace[0]["ferramentas"][0]["ferramenta"] == "itens_vencendo"
+    assert r.trace[0]["ferramentas"][0]["argumentos"] == {"dias": 30}
+    assert r.trace[0]["ferramentas"][0]["ms"] >= 0
+    assert r.trace[1]["ferramentas"] == []
+
+
+def test_formatar_trace_vira_linha_legivel():
+    trace = [
+        {
+            "iteracao": 1,
+            "ms_modelo": 1200,
+            "tokens": {"prompt": 300, "resposta": 40},
             "ferramentas": [
                 {
                     "ferramenta": "itens_vencendo",
