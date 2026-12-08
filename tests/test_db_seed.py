@@ -117,6 +117,24 @@ def test_nenhuma_movimentacao_futura(conn):
     assert cur.fetchone()["c"] == 0
 
 
+def test_ledger_fecha_lotes_e_movimentacoes(conn):
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT m.nome,
+               COALESCE((SELECT SUM(quantidade) FROM lotes l
+                         WHERE l.medicamento_id = m.id), 0) AS lotes,
+               COALESCE((SELECT SUM(quantidade) FROM movimentacoes mv
+                         WHERE mv.medicamento_id = m.id AND mv.tipo = 'entrada'), 0)
+               - COALESCE((SELECT SUM(quantidade) FROM movimentacoes mv
+                           WHERE mv.medicamento_id = m.id AND mv.tipo = 'saida'), 0) AS saldo
+        FROM medicamentos m
+        """
+    )
+    divergentes = [row["nome"] for row in cur.fetchall() if row["lotes"] != row["saldo"]]
+    assert divergentes == []
+
+
 def test_determinismo_mesma_semente(conn):
     c1 = conectar(":memory:")
     criar_schema(c1)

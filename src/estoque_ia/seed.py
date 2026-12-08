@@ -63,6 +63,50 @@ def _inserir_lote(
     )
 
 
+def _registrar_saldo_inicial(conn: sqlite3.Connection, hoje: date) -> None:
+    """Fecha o ledger: lotes comprados = entradas - saídas.
+
+    Os lotes e as movimentações são gerados como séries independentes. Para
+    que uma auditoria das duas tabelas feche, o seed registra uma entrada única
+    de abertura com a diferença, no início da janela simulada.
+    """
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT m.id,
+               COALESCE(l.total, 0) AS total_lotes,
+               COALESCE(mv.entradas, 0) - COALESCE(mv.saidas, 0) AS saldo_mov
+        FROM medicamentos m
+        LEFT JOIN (
+            SELECT medicamento_id, SUM(quantidade) AS total
+            FROM lotes
+            GROUP BY medicamento_id
+        ) l ON l.medicamento_id = m.id
+        LEFT JOIN (
+            SELECT medicamento_id,
+                   SUM(CASE WHEN tipo = 'entrada' THEN quantidade ELSE 0 END) AS entradas,
+                   SUM(CASE WHEN tipo = 'saida' THEN quantidade ELSE 0 END) AS saidas
+            FROM movimentacoes
+            GROUP BY medicamento_id
+        ) mv ON mv.medicamento_id = m.id
+        """
+    )
+    abertura = (hoje - timedelta(days=180)).isoformat()
+    for row in cur.fetchall():
+        diferenca = row["total_lotes"] - row["saldo_mov"]
+        if diferenca < 0:
+            raise ValueError(
+                f"movimentacoes excedem os lotes do medicamento {row['id']}"
+            )
+        if diferenca == 0:
+            continue
+        cur.execute(
+            "INSERT INTO movimentacoes(medicamento_id,tipo,quantidade,data) "
+            "VALUES(?,?,?,?)",
+            (row["id"], "entrada", diferenca, abertura),
+        )
+
+
 def popular(conn: sqlite3.Connection, hoje: date, semente: int = 42) -> None:
     """Gera os 30 medicamentos, lotes e movimentações dos últimos 180 dias.
 
@@ -192,6 +236,13 @@ def popular(conn: sqlite3.Connection, hoje: date, semente: int = 42) -> None:
                     "VALUES(?,?,?,?)",
                     (med_id, "entrada", qtd, d2.isoformat()),
                 )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+    try:
+        _registrar_saldo_inicial(conn, hoje)
         conn.commit()
     except Exception:
         conn.rollback()
