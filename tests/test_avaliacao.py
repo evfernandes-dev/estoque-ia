@@ -132,8 +132,20 @@ def test_metadados_identificam_a_execucao():
 
 def test_relatorio_tem_resumo_e_execucao():
     resultados = [
-        {"ok": True, "ferramenta_ok": True, "fatos_ok": True, "segundos": 10.0},
-        {"ok": False, "ferramenta_ok": False, "fatos_ok": True, "segundos": 20.0},
+        {
+            "ok": True,
+            "ferramenta_ok": True,
+            "fatos_ok": True,
+            "grounding_ok": True,
+            "segundos": 10.0,
+        },
+        {
+            "ok": False,
+            "ferramenta_ok": False,
+            "fatos_ok": True,
+            "grounding_ok": False,
+            "segundos": 20.0,
+        },
     ]
 
     relatorio = montar_relatorio({"modelo": "m"}, resultados)
@@ -142,8 +154,26 @@ def test_relatorio_tem_resumo_e_execucao():
     assert relatorio["resumo"]["acertos"] == 1
     assert relatorio["resumo"]["ferramentas_ok"] == 1
     assert relatorio["resumo"]["fatos_ok"] == 2
+    assert relatorio["resumo"]["grounding_ok"] == 1
     assert relatorio["resumo"]["total"] == 2
     assert relatorio["resumo"]["latencia_media"] == 15.0
+
+
+def test_grounding_reflete_avisos():
+    resposta_com_aviso = resposta(["itens_vencendo"], "Paracetamol vence")
+    resposta_com_aviso.avisos = ["nome sem lastro: Losartana"]
+
+    r = pontuar(caso(), resposta_com_aviso)
+
+    assert r["grounding_ok"] is False
+    assert r["avisos"] == ["nome sem lastro: Losartana"]
+
+
+def test_sem_aviso_marca_grounding_ok():
+    r = pontuar(caso(), resposta(["itens_vencendo"], "Paracetamol vence"))
+
+    assert r["grounding_ok"] is True
+    assert r["avisos"] == []
 
 
 def test_erro_do_modelo_vira_falha_do_caso():
@@ -154,5 +184,6 @@ def test_erro_do_modelo_vira_falha_do_caso():
     resultado = executar_caso(AgenteComErro(), caso())
 
     assert resultado["ok"] is False
+    assert resultado["grounding_ok"] is False
     assert "fora do ar" in resultado["erro"]
     assert resultado["segundos"] >= 0

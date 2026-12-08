@@ -165,11 +165,14 @@ def pontuar(caso: dict, resposta) -> dict:
         fato for fato in caso.get("contem", []) if not _contem_fato(texto, fato)
     ]
     fatos_ok = not faltando
+    avisos = list(getattr(resposta, "avisos", []) or [])
 
     return {
         "ok": ferramenta_ok and fatos_ok,
         "ferramenta_ok": ferramenta_ok,
         "fatos_ok": fatos_ok,
+        "grounding_ok": not avisos,
+        "avisos": avisos,
         "usadas": usadas,
         "faltando": faltando,
     }
@@ -185,6 +188,8 @@ def executar_caso(agente, caso: dict) -> dict:
             "ok": False,
             "ferramenta_ok": False,
             "fatos_ok": False,
+            "grounding_ok": False,
+            "avisos": [],
             "usadas": [],
             "faltando": [],
             "erro": str(exc),
@@ -206,6 +211,7 @@ def montar_relatorio(dados_execucao: dict, resultados: list[dict]) -> dict:
             "acertos": sum(1 for r in resultados if r["ok"]),
             "ferramentas_ok": sum(1 for r in resultados if r["ferramenta_ok"]),
             "fatos_ok": sum(1 for r in resultados if r["fatos_ok"]),
+            "grounding_ok": sum(1 for r in resultados if r.get("grounding_ok")),
             "total": total,
             "latencia_media": round(
                 sum(r["segundos"] for r in resultados) / total, 1
@@ -251,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     acertos = relatorio["resumo"]["acertos"]
     ferramentas_ok = relatorio["resumo"]["ferramentas_ok"]
     fatos_ok = relatorio["resumo"]["fatos_ok"]
+    grounding_ok = relatorio["resumo"]["grounding_ok"]
     media = relatorio["resumo"]["latencia_media"]
 
     if args.salvar:
@@ -265,7 +272,8 @@ def main(argv: list[str] | None = None) -> int:
         print()
         print(
             f"acertos {acertos}/{total} | ferramenta {ferramentas_ok}/{total} | "
-            f"fatos {fatos_ok}/{total} | latencia media {media:.1f}s"
+            f"fatos {fatos_ok}/{total} | grounding {grounding_ok}/{total} | "
+            f"latencia media {media:.1f}s"
         )
         for r in resultados:
             if not r["ok"]:
