@@ -8,6 +8,7 @@ O modelo nunca recebe o banco, só o JSON das ferramentas.
 """
 
 import json
+import logging
 import sqlite3
 import time
 from dataclasses import dataclass, field
@@ -17,12 +18,15 @@ from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from estoque_ia import grounding
 from estoque_ia.config import Config
 from estoque_ia.db import conectar
 from estoque_ia.ferramentas import FERRAMENTAS, executar_ferramenta
 
 # Sobe esse número sempre que o prompt de sistema mudar, para comparar execuções.
 VERSAO_PROMPT = "v1"
+
+logger = logging.getLogger(__name__)
 
 
 class ErroAgente(RuntimeError):
@@ -49,6 +53,7 @@ class Resposta:
     incompleta: bool = False
     duracao_ms: float = 0.0
     trace: list[dict] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)
 
 
 class ClienteLLM(Protocol):
@@ -69,10 +74,12 @@ class ClienteOllama:
         base_url: str = "http://localhost:11434",
         timeout: float = 120,
         temperatura: float = 0.0,
+        num_ctx: int = 4096,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.temperatura = temperatura
+        self.num_ctx = num_ctx
 
     def criar_mensagem(
         self,
@@ -105,7 +112,11 @@ class ClienteOllama:
             "messages": mensagens,
             "tools": ferramentas,
             "stream": False,
-            "options": {"num_predict": max_tokens, "temperature": self.temperatura},
+            "options": {
+                "num_predict": max_tokens,
+                "num_ctx": self.num_ctx,
+                "temperature": self.temperatura,
+            },
         }
 
         dados = json.dumps(payload).encode("utf-8")
@@ -239,6 +250,7 @@ class Agente:
         except Exception as exc:
             # Qualquer erro de ferramenta vira uma resposta para o modelo,
             # não derruba a conversa inteira.
+            logger.warning("ferramenta %r falhou: %s", nome, exc, exc_info=True)
             return f"Erro: {exc}", None, True
 
     def _processar_chamadas(
@@ -291,6 +303,7 @@ class Agente:
         messages = [{"role": "user", "content": pergunta_limpa}]
         ferramentas_usadas: list[ChamadaFerramenta] = []
         trace: list[dict] = []
+        truncada = False
         inicio = time.perf_counter()
 
         for iteracao in range(self.max_iteracoes):
@@ -303,8 +316,16 @@ class Agente:
                 max_tokens=self.max_tokens,
             )
             ms_modelo = (time.perf_counter() - inicio_modelo) * 1000
+            if isinstance(resposta, dict) and resposta.get("done_reason") == "length":
+                truncada = True
 
             mensagem = resposta.get("message", {}) if isinstance(resposta, dict) else {}
+            logger.debug(
+                "iteracao %d: modelo em %.0f ms, %d chamada(s)",
+                iteracao + 1,
+                ms_modelo,
+                len(mensagem.get("tool_calls") or []),
+            )
             item = {
                 "iteracao": iteracao + 1,
                 "ms_modelo": round(ms_modelo, 1),
@@ -329,14 +350,46 @@ class Agente:
             if not texto_final:
                 texto_final = "Nao consegui gerar uma resposta."
 
+            try:
+                avisos = grounding.verificar_resposta(
+                    self.conn,
+                    pergunta_limpa,
+                    texto_final,
+                    [chamada.resultado for chamada in ferramentas_usadas],
+                    self.hoje,
+                )
+            except Exception:
+                # O grounding é uma checagem; não pode derrubar a resposta.
+                logger.warning("nao foi possivel verificar grounding", exc_info=True)
+                avisos = []
+            if avisos:
+                logger.warning("grounding: %s", "; ".join(avisos))
+
+            duracao_ms = (time.perf_counter() - inicio) * 1000
+            logger.info(
+                "resposta em %d iteracao(oes), %.0f ms, %d ferramenta(s), "
+                "incompleta=%s, avisos=%d",
+                iteracao + 1,
+                duracao_ms,
+                len(ferramentas_usadas),
+                truncada,
+                len(avisos),
+            )
             return Resposta(
                 texto=texto_final,
                 ferramentas_usadas=ferramentas_usadas,
                 iteracoes=iteracao + 1,
-                duracao_ms=(time.perf_counter() - inicio) * 1000,
+                incompleta=truncada,
+                duracao_ms=duracao_ms,
                 trace=trace,
+                avisos=avisos,
             )
 
+        logger.warning(
+            "limite de %d iteracao(oes) atingido com %d ferramenta(s) usada(s)",
+            self.max_iteracoes,
+            len(ferramentas_usadas),
+        )
         return Resposta(
             texto="Nao consegui concluir a consulta. Tente reformular a pergunta.",
             ferramentas_usadas=ferramentas_usadas,
@@ -359,6 +412,7 @@ def criar_agente(config: Config) -> Agente:
         base_url=config.ollama_base_url,
         timeout=config.timeout,
         temperatura=config.temperatura,
+        num_ctx=config.num_ctx,
     )
 
     return Agente(
@@ -366,4 +420,5 @@ def criar_agente(config: Config) -> Agente:
         cliente=cliente,
         modelo=config.modelo,
         max_iteracoes=config.max_iteracoes,
+        max_tokens=config.max_tokens,
     )

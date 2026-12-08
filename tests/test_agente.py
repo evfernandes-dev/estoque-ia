@@ -1,5 +1,6 @@
 import io
 import json
+import logging
 from datetime import date
 from urllib.error import HTTPError, URLError
 
@@ -343,12 +344,16 @@ def test_criar_agente_passa_config_para_o_cliente(tmp_path):
         max_iteracoes=3,
         timeout=45,
         temperatura=0.7,
+        max_tokens=2048,
+        num_ctx=8192,
     )
 
     agente = criar_agente(config)
 
     assert agente.cliente.timeout == 45
     assert agente.cliente.temperatura == 0.7
+    assert agente.cliente.num_ctx == 8192
+    assert agente.max_tokens == 2048
     agente.conn.close()
 
 
@@ -394,6 +399,7 @@ def test_cliente_ollama_chamadas(monkeypatch):
     assert payload["model"] == "llama3.2:1b"
     assert payload["stream"] is False
     assert payload["options"]["temperature"] == 0.7
+    assert payload["options"]["num_ctx"] == 4096
     assert payload["messages"][0]["role"] == "system"
     assert payload["messages"][1]["role"] == "user"
     assert payload["tools"][0]["function"]["name"] == FERRAMENTAS[0]["name"]
@@ -483,6 +489,84 @@ def test_trace_registra_iteracao_e_ferramenta(conn):
     assert r.trace[0]["ferramentas"][0]["argumentos"] == {"dias": 30}
     assert r.trace[0]["ferramentas"][0]["ms"] >= 0
     assert r.trace[1]["ferramentas"] == []
+
+
+def test_erro_de_ferramenta_gera_log(conn, caplog):
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("ferramenta_inexistente", {}),
+            resposta_texto("ok"),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    with caplog.at_level(logging.WARNING, logger="estoque_ia.agente"):
+        r = ag.perguntar("teste")
+
+    assert r.ferramentas_usadas[0].erro is True
+    assert "ferramenta" in caplog.text
+
+
+def test_grounding_marca_nome_sem_lastro(conn):
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("itens_vencidos", {}),
+            resposta_texto("Losartana e Ibuprofeno estao vencidos."),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("Quais lotes estao vencidos?")
+
+    assert any("Losartana" in aviso for aviso in r.avisos)
+    assert not any("Ibuprofeno" in aviso for aviso in r.avisos)
+
+
+def test_grounding_aceita_nome_do_payload(conn):
+    llm = FakeOllama(
+        [
+            resposta_ferramenta("itens_vencidos", {}),
+            resposta_texto("Ibuprofeno esta vencido."),
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("Quais lotes estao vencidos?")
+
+    assert r.avisos == []
+
+
+def test_resposta_truncada_marca_incompleta(conn):
+    llm = FakeOllama(
+        [
+            {
+                "message": {"role": "assistant", "content": "Lista parcial"},
+                "done_reason": "length",
+            }
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("O que vence?")
+
+    assert r.texto == "Lista parcial"
+    assert r.incompleta is True
+
+
+def test_resposta_com_stop_nao_marca_incompleta(conn):
+    llm = FakeOllama(
+        [
+            {
+                "message": {"role": "assistant", "content": "Resposta completa"},
+                "done_reason": "stop",
+            }
+        ]
+    )
+    ag = Agente(conn, llm, modelo="m", hoje=date(2026, 6, 15))
+
+    r = ag.perguntar("O que vence?")
+
+    assert r.incompleta is False
 
 
 def test_formatar_trace_vira_linha_legivel():
