@@ -82,6 +82,13 @@ def test_buscar_score_abaixo_do_limiar_nao_passa():
     assert resultado["trechos"] == []
 
 
+def test_buscar_limiar_usa_score_bruto_antes_de_arredondar():
+    # 0.6696 arredondado seria 0.67, mas o score real fica abaixo do limiar.
+    resultado = rag.buscar("pergunta", k=2, embed=embed_com_score(0.6696), limiar=0.67)
+
+    assert resultado["trechos"] == []
+
+
 def test_buscar_retorna_so_um_quando_apenas_um_passa():
     trecho_bom = rag.chunkar(rag.DOCUMENTOS["armazenamento"])[0]
 

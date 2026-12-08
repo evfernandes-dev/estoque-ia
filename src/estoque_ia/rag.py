@@ -111,12 +111,15 @@ def buscar(
                 {
                     "documento": documento,
                     "trecho": parte,
-                    "score": round(similaridade(consulta, embed(parte)), 3),
+                    # O filtro usa o score bruto; o arredondamento é só exibição.
+                    "score": similaridade(consulta, embed(parte)),
                 }
             )
 
     trechos.sort(key=lambda item: item["score"], reverse=True)
     trechos = [trecho for trecho in trechos if trecho["score"] >= limiar][:k]
+    for trecho in trechos:
+        trecho["score"] = round(trecho["score"], 3)
 
     if not trechos:
         return {
