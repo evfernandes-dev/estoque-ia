@@ -85,3 +85,34 @@ def test_temperatura_fora_da_faixa_gera_valueerror(monkeypatch):
         raise AssertionError("Deveria ter gerado ValueError")
     except ValueError as exc:
         assert "entre 0 e 2" in str(exc).lower()
+
+
+def test_max_tokens_e_num_ctx_padrao(monkeypatch):
+    monkeypatch.delenv("MAX_TOKENS", raising=False)
+    monkeypatch.delenv("OLLAMA_NUM_CTX", raising=False)
+
+    config = carregar_config()
+
+    assert config.max_tokens == 1024
+    assert config.num_ctx == 4096
+
+
+def test_max_tokens_e_num_ctx_sobrescritos(monkeypatch):
+    monkeypatch.setenv("MAX_TOKENS", "2048")
+    monkeypatch.setenv("OLLAMA_NUM_CTX", "8192")
+
+    config = carregar_config()
+
+    assert config.max_tokens == 2048
+    assert config.num_ctx == 8192
+
+
+def test_max_tokens_zero_gera_valueerror(monkeypatch):
+    monkeypatch.setenv("MAX_TOKENS", "0")
+
+    try:
+        carregar_config()
+        raise AssertionError("Deveria ter gerado ValueError")
+    except ValueError as exc:
+        assert "MAX_TOKENS" in str(exc)
+        assert "maior que zero" in str(exc).lower()

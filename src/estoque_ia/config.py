@@ -11,6 +11,19 @@ class Config:
     max_iteracoes: int
     timeout: float = 120.0
     temperatura: float = 0.0
+    max_tokens: int = 1024
+    num_ctx: int = 4096
+
+
+def _inteiro_positivo(nome: str, padrao: str) -> int:
+    bruto = os.environ.get(nome, padrao)
+    try:
+        valor = int(bruto)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{nome} deve ser um numero inteiro valido") from exc
+    if valor < 1:
+        raise ValueError(f"{nome} deve ser maior que zero")
+    return valor
 
 
 def carregar_config() -> Config:
@@ -34,15 +47,9 @@ def carregar_config() -> Config:
     if not ollama_base_url:
         ollama_base_url = "http://localhost:11434"
 
-    max_iteracoes_raw = os.environ.get("MAX_ITERACOES", "5")
-
-    try:
-        max_iteracoes = int(max_iteracoes_raw)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("MAX_ITERACOES deve ser um numero inteiro valido") from exc
-
-    if max_iteracoes < 1:
-        raise ValueError("MAX_ITERACOES deve ser maior que zero")
+    max_iteracoes = _inteiro_positivo("MAX_ITERACOES", "5")
+    max_tokens = _inteiro_positivo("MAX_TOKENS", "1024")
+    num_ctx = _inteiro_positivo("OLLAMA_NUM_CTX", "4096")
 
     try:
         timeout = float(os.environ.get("OLLAMA_TIMEOUT", "120"))
@@ -67,4 +74,6 @@ def carregar_config() -> Config:
         max_iteracoes=max_iteracoes,
         timeout=timeout,
         temperatura=temperatura,
+        max_tokens=max_tokens,
+        num_ctx=num_ctx,
     )
