@@ -609,7 +609,7 @@ def test_estoque_atual_ignora_lote_vencido(conn):
     assert med["situacao"] == "abaixo do minimo"
     assert med["lotes"][0]["quantidade"] > 0
     assert med["lotes"][0]["disponivel"] is False
-    assert sum(l["quantidade"] for l in med["lotes"] if l["disponivel"]) == 0
+    assert sum(lote["quantidade"] for lote in med["lotes"] if lote["disponivel"]) == 0
 
 
 def test_buscar_medicamento_lote_valido_esta_disponivel(conn):

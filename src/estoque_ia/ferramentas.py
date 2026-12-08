@@ -109,8 +109,8 @@ def _hoje(h: date | None = None) -> date:
 def _estoque_utilizavel(cur: sqlite3.Cursor, med_id: int, hoje: date) -> int:
     """Soma só os lotes que ainda podem ser dispensados (nao vencidos).
 
-    É a mesma conta usada por buscar_medicamento, consumo_medio e sem_saida,
-    para que "estoque atual" signifique uma coisa só no projeto inteiro.
+    É a mesma regra usada por buscar_medicamento, consumo_medio e pela consulta
+    agregada de sem_saida, para que "estoque atual" signifique uma coisa só.
     """
     cur.execute(
         "SELECT COALESCE(SUM(quantidade), 0) as total FROM lotes "
@@ -365,32 +365,36 @@ def sem_saida(
         raise ErroFerramenta("dias deve ser um inteiro entre 1 e 365")
     data_limite = hoje - timedelta(days=dias)
     cur = conn.cursor()
+    # Uma consulta só: estoque válido e última movimentação por medicamento.
+    # Evita o N+1 que existia quando cada item consultava seus lotes.
     cur.execute(
         """
         SELECT m.id, m.nome as medicamento,
-               (
-                   SELECT MAX(data)
-                   FROM movimentacoes mv
-                   WHERE mv.medicamento_id = m.id
-                     AND mv.tipo = 'saida'
-                     AND mv.data <= ?
-               ) as ultima_saida,
-               (
-                   SELECT MAX(data)
-                   FROM movimentacoes mv
-                   WHERE mv.medicamento_id = m.id
-                     AND mv.tipo = 'entrada'
-                     AND mv.data <= ?
-               ) as ultima_entrada
+               COALESCE(l.estoque, 0) as estoque_atual,
+               mv.ultima_saida,
+               mv.ultima_entrada
         FROM medicamentos m
+        LEFT JOIN (
+            SELECT medicamento_id, SUM(quantidade) as estoque
+            FROM lotes
+            WHERE validade >= ?
+            GROUP BY medicamento_id
+        ) l ON l.medicamento_id = m.id
+        LEFT JOIN (
+            SELECT medicamento_id,
+                   MAX(CASE WHEN tipo = 'saida' AND data <= ? THEN data END) as ultima_saida,
+                   MAX(CASE WHEN tipo = 'entrada' AND data <= ? THEN data END) as ultima_entrada
+            FROM movimentacoes
+            GROUP BY medicamento_id
+        ) mv ON mv.medicamento_id = m.id
         """,
-        (hoje.isoformat(), hoje.isoformat()),
+        (hoje.isoformat(), hoje.isoformat(), hoje.isoformat()),
     )
     itens = []
     itens_sem_historico = []
     for row in cur.fetchall():
         # Lote vencido não conta como estoque disponível para dispensar.
-        estoque_atual = _estoque_utilizavel(cur, row["id"], hoje)
+        estoque_atual = row["estoque_atual"]
         if estoque_atual <= 0:
             continue
 
