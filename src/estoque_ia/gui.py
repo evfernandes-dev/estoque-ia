@@ -85,6 +85,7 @@ def executar(pergunta: str, config: Config, fila: "queue.Queue") -> None:
                 "segundos": resposta.duracao_ms / 1000,
                 "incompleta": resposta.incompleta,
                 "trace": resposta.trace,
+                "avisos": resposta.avisos,
             }
         )
     except ErroClienteLLM:
@@ -104,6 +105,7 @@ class Aplicativo:
         self.ocupado = False
         self.botoes: list[tk.Button] = []
         self.ultimo_trace: list[dict] = []
+        self.ultimos_avisos: list[str] = []
         self._montar()
 
     def _montar(self) -> None:
@@ -364,7 +366,9 @@ class Aplicativo:
         self.ocupado = False
         self.entrada.configure(state="normal")
         self.botao.configure(state="normal")
-        self.detalhes.configure(state="normal" if self.ultimo_trace else "disabled")
+        self.detalhes.configure(
+            state="normal" if self.ultimo_trace or self.ultimos_avisos else "disabled"
+        )
         for botao in self.botoes:
             botao.configure(state="normal")
         self.entrada.focus_set()
@@ -379,6 +383,7 @@ class Aplicativo:
 
     def _resultado(self, resultado: dict) -> None:
         self.ultimo_trace = resultado.get("trace") or []
+        self.ultimos_avisos = resultado.get("avisos") or []
         self._liberar()
         if "erro" in resultado:
             self._erro(resultado["erro"])
@@ -390,7 +395,9 @@ class Aplicativo:
         self._escrever(resultado["texto"].strip() + "\n", "bot")
         self._ferramenta(resultado["ferramentas"], resultado["segundos"])
         if resultado.get("incompleta"):
-            self._escrever("  (parou no limite de iterações)\n", "ferramenta")
+            self._escrever("  (resposta incompleta)\n", "ferramenta")
+        if resultado.get("avisos"):
+            self._escrever("  (aviso de grounding; veja detalhes)\n", "ferramenta")
         self._escrever("\n", "bot")
         self.status.configure(
             text=f"pronto · {resultado['segundos']:.1f}s", fg=CORES["fraco"]
@@ -402,11 +409,13 @@ class Aplicativo:
         self._escrever(f"  {linha_ferramentas(chamadas)} · {segundos:.1f}s\n", "ferramenta")
 
     def _mostrar_detalhes(self) -> None:
-        if not self.ultimo_trace:
+        if not self.ultimo_trace and not self.ultimos_avisos:
             return
+        linhas = [f"aviso: {aviso}" for aviso in self.ultimos_avisos]
+        linhas.extend(formatar_trace(self.ultimo_trace))
         messagebox.showinfo(
             "Detalhes da resposta",
-            "\n".join(formatar_trace(self.ultimo_trace)),
+            "\n".join(linhas),
             parent=self.raiz,
         )
 
