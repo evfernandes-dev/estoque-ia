@@ -1,4 +1,6 @@
 import argparse
+import logging
+import os
 import sys
 
 from estoque_ia.agente import ErroClienteLLM, criar_agente, formatar_trace
@@ -6,6 +8,17 @@ from estoque_ia.config import carregar_config
 from estoque_ia.ferramentas import FERRAMENTAS
 
 ERRO_OLLAMA = "Erro ao consultar o Ollama. Verifique se ele está em execução."
+
+
+def _configurar_log() -> None:
+    """Log é opt-in: só liga quando ESTOQUE_LOG_LEVEL é válido."""
+    nivel = os.environ.get("ESTOQUE_LOG_LEVEL", "").strip().upper()
+    if not nivel or not isinstance(getattr(logging, nivel, None), int):
+        return
+    logging.basicConfig(
+        level=nivel,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
 
 
 def _resumo_chamada(chamada) -> str:
@@ -21,6 +34,12 @@ def _imprimir_resposta(
 ) -> None:
     print(resposta.texto)
 
+    if resposta.incompleta:
+        print("[resposta incompleta]", file=sys.stderr)
+
+    for aviso in resposta.avisos:
+        print(f"[grounding] {aviso}", file=sys.stderr)
+
     if mostrar_trace:
         for linha in formatar_trace(resposta.trace):
             print(f"[trace] {linha}")
@@ -35,6 +54,7 @@ def _imprimir_resposta(
 
 def main(argv: list[str] | None = None) -> int:
     """CLI: 0 ok, 1 pergunta inválida, 2 config/banco, 3 erro do Ollama."""
+    _configurar_log()
     parser = argparse.ArgumentParser(prog="estoque-ia")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

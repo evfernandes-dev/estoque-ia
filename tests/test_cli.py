@@ -33,6 +33,37 @@ def test_perguntar(monkeypatch, capsys, agente):
     assert "Dipirona" in capsys.readouterr().out
 
 
+def test_perguntar_avisa_resposta_incompleta(monkeypatch, capsys, agente):
+    fake = agente(
+        {
+            "message": {"role": "assistant", "content": "Lista parcial"},
+            "done_reason": "length",
+        }
+    )
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
+
+    assert cli.main(["perguntar", "Lista"]) == 0
+
+    capturado = capsys.readouterr()
+    assert "Lista parcial" in capturado.out
+    assert "[resposta incompleta]" in capturado.err
+
+
+def test_perguntar_avisa_grounding(monkeypatch, capsys, agente):
+    fake = agente(
+        resposta_ferramenta("itens_vencidos", {}),
+        resposta_texto("Losartana venceu."),
+    )
+    monkeypatch.setattr(cli, "criar_agente", lambda config: fake)
+
+    assert cli.main(["perguntar", "Quais venceram?"]) == 0
+
+    capturado = capsys.readouterr()
+    assert "Losartana venceu." in capturado.out
+    assert "[grounding]" in capturado.err
+    assert "Losartana" in capturado.err
+
+
 def test_perguntar_mostra_ferramentas(monkeypatch, capsys, agente):
     fake = agente(
         resposta_ferramenta("itens_vencendo", {"dias": 30}),
