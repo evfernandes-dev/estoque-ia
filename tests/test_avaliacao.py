@@ -166,6 +166,7 @@ def test_grounding_reflete_avisos():
     r = pontuar(caso(), resposta_com_aviso)
 
     assert r["grounding_ok"] is False
+    assert r["ok"] is False
     assert r["avisos"] == ["nome sem lastro: Losartana"]
 
 

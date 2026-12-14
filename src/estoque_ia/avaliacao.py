@@ -168,7 +168,7 @@ def pontuar(caso: dict, resposta) -> dict:
     avisos = list(getattr(resposta, "avisos", []) or [])
 
     return {
-        "ok": ferramenta_ok and fatos_ok,
+        "ok": ferramenta_ok and fatos_ok and not avisos,
         "ferramenta_ok": ferramenta_ok,
         "fatos_ok": fatos_ok,
         "grounding_ok": not avisos,
