@@ -51,6 +51,30 @@ def test_consumo_com_dados_do_seed(conn, nome, meses, texto):
     assert avaliar_consumo(nome, dados, texto)["ok"]
 
 
+@pytest.mark.parametrize("texto", [
+    "Losartana",
+    "Losartana: 119 unidades por mês nos últimos 3 meses.",
+    "Losartana: 139,7 unidades por mês nos últimos 3 meses.",
+    "Losartana: 39,7 mg por mês nos últimos 3 meses.",
+    "Losartana: 39,7 unidades por dia nos últimos 3 meses.",
+    "Losartana: 39,7 unidades por mês nos últimos 2 meses.",
+    "Losartana: 39,7 unidades por mês.",
+    "Losartana nos últimos 3 meses: 50 unidades por mês, não 39,7 unidades por mês.",
+    "Losartana nos últimos 3 meses: 50 unidades por mês ou 39,7 unidades por mês.",
+    "Losartana nos últimos 3 meses: o consumo não foi de 39,7 unidades por mês.",
+    "Losartana em 3 meses: 50 unidades, nunca 39,7 unidades por mês.",
+    "Losartana em 3 meses: 39,7 unidades por mês está errado. O valor correto é 50.",
+    "Losartana em 3 meses: 39,7 unidades por mês ou 50.",
+    "Losartana: média mensal de 39,7 unidades diárias nos últimos 3 meses.",
+    "Losartana nos últimos 3 meses: abaixo de 39,7 unidades por mês.",
+    "Losartana nos últimos 3 meses: o consumo ficou aquém de 39,7 unidades por mês.",
+    "Losartana nos últimos 3 meses: > 39,7 unidades por mês.",
+])
+def test_consumo_exige_media_unidade_e_periodo(conn, texto):
+    dados = consumo_medio(conn, "Losartana", 3, HOJE)
+    assert not avaliar_consumo("Losartana", dados, texto)["fatos_ok"]
+
+
 def test_ferramenta_e_fato_certos():
     r = pontuar(caso(), resposta(["itens_vencendo"], "Paracetamol vence em 16 dias"))
 
