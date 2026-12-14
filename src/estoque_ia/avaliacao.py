@@ -186,11 +186,11 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         return False
     texto = _valor_afirmado(texto.replace("**", ""), valor)
     numero = r"(?<![\w.,/-])(\d+(?:[.,]\d+)?)"
+    frases = re.split(r"[!?;\n]|\.(?!\d)", texto)
     if caso.get("autonomia"):
         dias = numero + r"\s+dias?\b"
         duracao = r"\b(?:autonomia|cobertura|dura|durara|cobre|suficiente)\b"
         prazo = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir|reposicao|repor|entrega)\b"
-        frases = re.split(r"[.!?;\n]", texto)
         if any(re.search(dias, frase) and re.search(prazo, frase) for frase in frases):
             return False
         padrao = rf"{duracao}[^.!?;]*{dias}|{dias}\s+de (?:autonomia|cobertura)\b"
@@ -204,10 +204,9 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         if not re.search(periodo, texto) or re.search(janela_futura, texto):
             return False
         previsao = r"\b(?:previsao|projecao|sera)\b"
-        trechos = re.split(r"[!?;\n]|[.,](?!\d)", texto)
         if any(
-            re.search(previsao, trecho) and ("unidade" in trecho or re.search(periodo, trecho))
-            for trecho in trechos
+            re.search(previsao, frase) and ("unidade" in frase or re.search(periodo, frase))
+            for frase in frases
         ):
             return False
         texto = re.sub(periodo, " ", texto)
