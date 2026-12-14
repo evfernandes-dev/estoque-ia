@@ -41,6 +41,11 @@ def avaliar_consumo(nome, dados, texto):
     ("Losartana", 3, "A média mensal de Losartana nos últimos 3 meses foi de "
                      "39,7 unidades, não de 50 unidades por mês."),
     ("Losartana", 3, "Losartana: média mensal de 39,7 unidades em 3 meses."),
+    ("Losartana", 3, "Losartana em 3 meses: total de 119 unidades "
+                     "e média de 39,7 unidades por mês."),
+    ("Losartana", 3, "Losartana nos últimos 3 meses: média mensal de 39,7 unidades "
+                     "e total de 119 unidades."),
+    ("Losartana", 3, "Losartana: 39,7 unidades por mês em 3 meses, 119 unidades no total."),
     ("Dipirona", 2, "Dipirona: 69.5 unidades/mês nos últimos 2 meses."),
     ("Insulina NPH", 3, "A autonomia da Insulina NPH é de 44 dias."),
     ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
@@ -54,6 +59,8 @@ def test_consumo_com_dados_do_seed(conn, nome, meses, texto):
 @pytest.mark.parametrize("texto", [
     "Losartana",
     "Losartana: 119 unidades por mês nos últimos 3 meses.",
+    "Losartana em 3 meses: total de 120 unidades e média de 39,7 unidades por mês.",
+    "Losartana em 3 meses: 119 unidades por mês ou 39,7 unidades por mês.",
     "Losartana: 139,7 unidades por mês nos últimos 3 meses.",
     "Losartana: 39,7 mg por mês nos últimos 3 meses.",
     "Losartana: 39,7 unidades por dia nos últimos 3 meses.",
