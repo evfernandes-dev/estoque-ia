@@ -101,6 +101,9 @@ def test_autonomia_sem_dados_reprova():
 
 @pytest.mark.parametrize("texto", [
     "Insulina NPH: validade em 44 dias.",
+    "A Insulina NPH dura 44 dias após a abertura.",
+    "Insulina NPH dura 44 dias de validade.",
+    "A Insulina NPH dura 44 dias depois de aberta.",
     "Insulina NPH: reposição em 44 dias.",
     "Insulina NPH: prazo de entrega de 44 dias.",
     "Insulina NPH: o processo de reposição dura 44 dias.",

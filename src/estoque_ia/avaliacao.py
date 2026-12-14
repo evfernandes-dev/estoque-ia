@@ -189,8 +189,9 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
     if caso.get("autonomia"):
         dias = numero + r"\s+dias?\b"
         duracao = r"\b(?:autonomia|cobertura|dura|durara|cobre|suficiente)\b"
-        prazo = r"\b(validade|vencimento|vence|reposicao|repor|entrega)\b"
-        if re.search(rf"{prazo}[^.!?;]*{dias}", texto):
+        prazo = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir|reposicao|repor|entrega)\b"
+        frases = re.split(r"[.!?;\n]", texto)
+        if any(re.search(dias, frase) and re.search(prazo, frase) for frase in frases):
             return False
         padrao = rf"{duracao}[^.!?;]*{dias}|{dias}\s+de (?:autonomia|cobertura)\b"
     else:
