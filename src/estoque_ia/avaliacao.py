@@ -188,7 +188,8 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
     numero = r"(?<![\w.,/-])(\d+(?:[.,]\d+)?)"
     frases = re.split(r"[!?;\n]|\.(?!\d)", texto)
     if caso.get("autonomia"):
-        dias = numero + r"\s+dias?\b"
+        estimativa = r"(?:(?:cerca de|aproximadamente|em torno de|por volta de)\s+)?"
+        dias = estimativa + numero + r"\s+dias?\b"
         cobertura = r"\b(?:autonomia|cobertura)\b"
         medicamento = re.escape(normalizar(dados["medicamento"]))
         quantidade = r"\bquantidade (?:atual|disponivel)\s+"

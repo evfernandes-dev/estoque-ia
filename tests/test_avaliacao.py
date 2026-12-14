@@ -60,6 +60,8 @@ def avaliar_consumo(nome, dados, texto):
     ("Insulina NPH", 3, "A quantidade atual de Insulina NPH disponível cobre 44 dias."),
     ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias."),
+    ("Insulina NPH", 3, "O estoque de Insulina NPH dura cerca de 44 dias."),
+    ("Insulina NPH", 3, "Há Insulina NPH suficiente para aproximadamente 44 dias."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias até precisar de reposição."),
     ("Insulina NPH", 3, "Insulina NPH: autonomia de 44 dias. Planeje a reposição."),
     ("Losartana", 3, "O consumo médio mensal de Losartana nos últimos 3 meses foi de 39,7 unidades."),
@@ -116,6 +118,7 @@ def test_autonomia_sem_dados_reprova():
 
 @pytest.mark.parametrize("texto", [
     "Insulina NPH: validade em 44 dias.",
+    "O estoque de Insulina NPH dura cerca de 45 dias.",
     "A Insulina NPH dura 44 dias após a abertura.",
     "Insulina NPH dura 44 dias de validade.",
     "A Insulina NPH dura 44 dias depois de aberta.",
