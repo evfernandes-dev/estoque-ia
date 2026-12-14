@@ -54,6 +54,7 @@ def avaliar_consumo(nome, dados, texto):
     ("Insulina NPH", 3, "A autonomia da Insulina NPH é de 44 dias."),
     ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias."),
+    ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias até precisar de reposição."),
     ("Insulina NPH", 3, "Insulina NPH: autonomia de 44 dias. Planeje a reposição."),
     ("Losartana", 3, "O consumo médio mensal de Losartana nos últimos 3 meses foi de 39,7 unidades."),
 ])
