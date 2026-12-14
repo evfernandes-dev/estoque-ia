@@ -49,6 +49,8 @@ def avaliar_consumo(nome, dados, texto):
     ("Dipirona", 2, "Dipirona: 69.5 unidades/mês nos últimos 2 meses."),
     ("Insulina NPH", 3, "A autonomia da Insulina NPH é de 44 dias."),
     ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
+    ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias."),
+    ("Insulina NPH", 3, "Insulina NPH: autonomia de 44 dias. Planeje a reposição."),
     ("Losartana", 3, "O consumo médio mensal de Losartana nos últimos 3 meses foi de 39,7 unidades."),
 ])
 def test_consumo_com_dados_do_seed(conn, nome, meses, texto):
@@ -97,9 +99,15 @@ def test_autonomia_sem_dados_reprova():
     assert not avaliar_consumo("Insulina NPH", None, "Insulina NPH: 44 dias.")["ok"]
 
 
-def test_validade_nao_e_autonomia(conn):
+@pytest.mark.parametrize("texto", [
+    "Insulina NPH: validade em 44 dias.",
+    "Insulina NPH: reposição em 44 dias.",
+    "Insulina NPH: prazo de entrega de 44 dias.",
+    "Insulina NPH: o processo de reposição dura 44 dias.",
+    "Insulina NPH: pedido feito há 44 dias.",
+])
+def test_outros_prazos_nao_sao_autonomia(conn, texto):
     dados = consumo_medio(conn, "Insulina NPH", 3, HOJE)
-    texto = "Insulina NPH: validade em 44 dias."
     assert not avaliar_consumo("Insulina NPH", dados, texto)["ok"]
 
 
