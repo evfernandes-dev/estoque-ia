@@ -153,6 +153,62 @@ def _contem_fato(texto: str, fato: str) -> bool:
     return fato_normalizado in texto
 
 
+def _valor_afirmado(texto: str, valor: float) -> str:
+    """Desconsidera uma alternativa explicitamente negada, como ', não de 50'."""
+    contraste = re.search(
+        r",\s+nao\s+(?:de\s+)?(\d+(?:[.,]\d+)?)"
+        r"(?: dias?| unidades?(?: por mes|/mes| mensais)?)?\.?$",
+        texto,
+    )
+    if contraste:
+        if float(contraste[1].replace(",", ".")) == valor:
+            return ""
+        texto = texto[:contraste.start()]
+    if re.search(r"\b(nao|nunca|errad[ao]|incorret[ao]|fals[ao])\b", texto):
+        return ""
+    limite = r"\b(acima|abaixo|aquem|alem|mais|menos|maior|menor|superior|inferior)\b"
+    if re.search(r"[<>≤≥]|" + limite + r"\s+(?:(?:de|do que|que|a)\s+)?\d", texto):
+        return ""
+    return texto
+
+
+def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
+    dados = getattr(chamada, "resultado", None)
+    if not isinstance(dados, dict) or getattr(chamada, "erro", False):
+        return False
+    if not dados.get("encontrado") or dados.get("ambiguo"):
+        return False
+    if normalizar(dados.get("medicamento")) != normalizar(caso["contem"][0]):
+        return False
+
+    valor = dados.get("autonomia_dias" if caso.get("autonomia") else "media_mensal")
+    if type(valor) not in (int, float):
+        return False
+    texto = _valor_afirmado(texto.replace("**", ""), valor)
+    numero = r"(?<![\w.,/-])(\d+(?:[.,]\d+)?)"
+    if caso.get("autonomia"):
+        if re.search(r"\b(validade|vencimento|vence)\b", texto):
+            return False
+        padrao = numero + r"\s+dias?\b"
+    else:
+        meses = caso.get("meses")
+        if not meses or dados.get("meses") != meses:
+            return False
+        periodo = rf"(?<![\w.,/-]){meses}\s+meses\b"
+        if not re.search(periodo, texto):
+            return False
+        texto = re.sub(periodo, " ", texto)
+        quantidade = numero + r"\s+unidades?\b"
+        padrao = quantidade + r"\s*(?:/\s*mes|por mes|ao mes|mensais)\b"
+        if "mensal" in texto and not re.search(padrao, texto):
+            padrao = quantidade + r"(?=$|[.,;)]|\s+(?:em|nos|durante|de|para)\b)"
+
+    if not re.search(padrao, texto):
+        return False
+    valores = {float(n.replace(",", ".")) for n in re.findall(numero, texto)}
+    return valores == {valor}
+
+
 def pontuar(caso: dict, resposta) -> dict:
     """Compara a resposta com o esperado; não chama modelo nem banco."""
     usadas = [chamada.nome for chamada in resposta.ferramentas_usadas]
@@ -167,6 +223,11 @@ def pontuar(caso: dict, resposta) -> dict:
     faltando = [
         fato for fato in caso.get("contem", []) if not _contem_fato(texto, fato)
     ]
+    if caso["ferramenta"] == "consumo_medio":
+        chamada = resposta.ferramentas_usadas[0] if ferramenta_ok else None
+        if not _consumo_confere(caso, chamada, texto):
+            fato = "autonomia em dias" if caso.get("autonomia") else "média mensal e período"
+            faltando.append(fato)
     fatos_ok = not faltando
     avisos = list(getattr(resposta, "avisos", []) or [])
 
