@@ -199,8 +199,16 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         if not meses or dados.get("meses") != meses:
             return False
         periodo = rf"(?<![\w.,/-]){meses}\s+meses\b"
-        futuro = r"\b(proximos|seguintes|futuros|vindouros|previsao|projecao|sera)\b"
-        if not re.search(periodo, texto) or re.search(futuro, texto):
+        futuro = r"\b(?:proximos|seguintes|futuros|vindouros)\b"
+        janela_futura = rf"{futuro}\s+{periodo}|{periodo}\s+{futuro}"
+        if not re.search(periodo, texto) or re.search(janela_futura, texto):
+            return False
+        previsao = r"\b(?:previsao|projecao|sera)\b"
+        trechos = re.split(r"[!?;\n]|[.,](?!\d)", texto)
+        if any(
+            re.search(previsao, trecho) and ("unidade" in trecho or re.search(periodo, trecho))
+            for trecho in trechos
+        ):
             return False
         texto = re.sub(periodo, " ", texto)
         # Um total identificado e confirmado não é uma segunda média.

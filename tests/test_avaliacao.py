@@ -36,6 +36,10 @@ def avaliar_consumo(nome, dados, texto):
 
 @pytest.mark.parametrize(("nome", "meses", "texto"), [
     ("Losartana", 3, "Losartana nos últimos 3 meses: 39,7 unidades por mês."),
+    ("Losartana", 3, "Losartana nos últimos 3 meses: 39,7 unidades por mês. "
+                     "Planeje os próximos pedidos."),
+    ("Losartana", 3, "Losartana nos últimos 3 meses: 39,7 unidades por mês, "
+                     "use essa média para os próximos pedidos."),
     ("Losartana", 3, "Losartana nos últimos 3 meses: 39,7 unidades por mês. Quer mais detalhes?"),
     ("Losartana", 3, "Losartana em 3 meses: 39,7 unidades por mês, não 50 unidades por mês."),
     ("Losartana", 3, "A média mensal de Losartana nos últimos 3 meses foi de "
@@ -68,7 +72,9 @@ def test_consumo_com_dados_do_seed(conn, nome, meses, texto):
     "Losartana: 39,7 unidades por dia nos últimos 3 meses.",
     "Losartana: 39,7 unidades por mês nos últimos 2 meses.",
     "Losartana nos próximos 3 meses: 39,7 unidades por mês.",
+    "Losartana: 39,7 unidades por mês nos 3 meses seguintes.",
     "Losartana: previsão de 39,7 unidades por mês em 3 meses.",
+    "Losartana: previsão para 3 meses, 39,7 unidades por mês.",
     "Losartana: 39,7 unidades por mês.",
     "Losartana nos últimos 3 meses: 50 unidades por mês, não 39,7 unidades por mês.",
     "Losartana nos últimos 3 meses: 50 unidades por mês ou 39,7 unidades por mês.",
