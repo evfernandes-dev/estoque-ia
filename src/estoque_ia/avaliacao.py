@@ -208,11 +208,9 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         janela_futura = rf"{futuro}\s+{periodo}|{periodo}\s+{futuro}"
         if not re.search(periodo, texto) or re.search(janela_futura, texto):
             return False
-        previsao = r"\b(?:previsao|projecao|sera)\b"
-        if any(
-            re.search(previsao, frase) and ("unidade" in frase or re.search(periodo, frase))
-            for frase in frases
-        ):
+        quantidade = numero + r"\s+unidades?\b"
+        previsao = rf"\b(?:previsao|projecao|sera)\b.*(?:{quantidade}|{periodo})"
+        if any(re.search(previsao, frase) for frase in frases):
             return False
         texto = re.sub(periodo, " ", texto)
         # Um total identificado e confirmado não é uma segunda média.
@@ -223,7 +221,6 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
             taxa = r"(?!\s*(?:/|por |ao |mensais))"
             soma = rf"{rotulo}{unidades}{taxa}|{unidades}\s+no total\b"
             texto = re.sub(rf"(?:\s+e\s+)?(?:{soma})", ",", texto)
-        quantidade = numero + r"\s+unidades?\b"
         padrao = quantidade + r"\s*(?:/\s*mes|por mes|ao mes|mensais)\b"
         if "mensal" in texto and not re.search(padrao, texto):
             padrao = quantidade + r"(?=\s*(?:$|[.,;)]|\b(?:em|nos|durante|de|para)\b))"
