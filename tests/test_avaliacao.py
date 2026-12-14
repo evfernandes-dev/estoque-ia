@@ -2,6 +2,8 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from estoque_ia.avaliacao import (
     CASOS,
     executar_caso,
@@ -10,7 +12,8 @@ from estoque_ia.avaliacao import (
     pontuar,
 )
 from estoque_ia.config import Config
-from estoque_ia.ferramentas import EXECUTORES
+from estoque_ia.ferramentas import EXECUTORES, consumo_medio
+from tests.conftest import HOJE
 
 
 def resposta(usadas, texto):
@@ -22,6 +25,30 @@ def resposta(usadas, texto):
 
 def caso(ferramenta="itens_vencendo", contem=("Paracetamol",)):
     return {"pergunta": "x", "ferramenta": ferramenta, "contem": list(contem)}
+
+
+def avaliar_consumo(nome, dados, texto):
+    c = next(c for c in CASOS if c["ferramenta"] == "consumo_medio" and nome in c["contem"])
+    r = resposta(["consumo_medio"], texto)
+    r.ferramentas_usadas[0].resultado = dados
+    return pontuar(c, r)
+
+
+@pytest.mark.parametrize(("nome", "meses", "texto"), [
+    ("Losartana", 3, "Losartana nos últimos 3 meses: 39,7 unidades por mês."),
+    ("Losartana", 3, "Losartana nos últimos 3 meses: 39,7 unidades por mês. Quer mais detalhes?"),
+    ("Losartana", 3, "Losartana em 3 meses: 39,7 unidades por mês, não 50 unidades por mês."),
+    ("Losartana", 3, "A média mensal de Losartana nos últimos 3 meses foi de "
+                     "39,7 unidades, não de 50 unidades por mês."),
+    ("Losartana", 3, "Losartana: média mensal de 39,7 unidades em 3 meses."),
+    ("Dipirona", 2, "Dipirona: 69.5 unidades/mês nos últimos 2 meses."),
+    ("Insulina NPH", 3, "A autonomia da Insulina NPH é de 44 dias."),
+    ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
+    ("Losartana", 3, "O consumo médio mensal de Losartana nos últimos 3 meses foi de 39,7 unidades."),
+])
+def test_consumo_com_dados_do_seed(conn, nome, meses, texto):
+    dados = consumo_medio(conn, nome, meses, HOJE)
+    assert avaliar_consumo(nome, dados, texto)["ok"]
 
 
 def test_ferramenta_e_fato_certos():
