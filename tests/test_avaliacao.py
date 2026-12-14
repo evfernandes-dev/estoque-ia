@@ -120,6 +120,8 @@ def test_autonomia_sem_dados_reprova():
     "Insulina NPH: prazo de entrega de 44 dias.",
     "Insulina NPH: o processo de reposição dura 44 dias.",
     "A compra de Insulina NPH dura 44 dias até a entrega.",
+    "Compre Insulina NPH suficiente para 44 dias de uso.",
+    "Recomendo comprar Insulina NPH suficiente para 44 dias.",
     "Insulina NPH: pedido feito há 44 dias.",
 ])
 def test_outros_prazos_nao_sao_autonomia(conn, texto):

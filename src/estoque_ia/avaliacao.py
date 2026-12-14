@@ -191,7 +191,8 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         dias = numero + r"\s+dias?\b"
         cobertura = r"\b(?:autonomia|cobertura)\b"
         duracao = r"\b(?:estoque|saldo)\b[^.!?;]*\b(?:dura|durara|cobre|suficiente)\b"
-        suficiente = r"\bsuficiente\s+(?:para|por)\s+"
+        disponivel = r"\b(?:ha|temos|tem|existe|disponivel)\b"
+        suficiente = rf"{disponivel}[^.!?;]*\bsuficiente\s+(?:para|por)\s+"
         validade = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir)\b"
         prazo = r"\b(reposicao|repor|entrega)\b"
         for frase in frases:
