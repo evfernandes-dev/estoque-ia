@@ -128,6 +128,8 @@ def test_autonomia_sem_dados_reprova():
     "A quantidade a comprar de Insulina NPH é suficiente para 44 dias.",
     "A quantidade atual do pedido de Insulina NPH é suficiente para 44 dias.",
     "A quantidade atual disponível no pedido de Insulina NPH cobre 44 dias.",
+    "No pedido de compra, a quantidade disponível de Insulina NPH cobre 44 dias.",
+    "No pedido de Insulina NPH, a quantidade disponível é suficiente para 44 dias.",
     "A quantidade atual de Insulina NPH no pedido cobre 44 dias.",
     "Insulina NPH: pedido feito há 44 dias.",
 ])

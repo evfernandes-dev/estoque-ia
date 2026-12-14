@@ -198,11 +198,11 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         disponivel = r"\b(?:ha|temos|tem|existe|disponivel)\b"
         suficiente = rf"{disponivel}[^.!?;]*\bsuficiente\s+(?:para|por)\s+"
         validade = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir)\b"
-        prazo = r"\b(reposicao|repor|entrega)\b"
+        suprimento = r"\b(reposicao|repor|entrega|pedidos?|compras?)\b"
         for frase in frases:
             if re.search(dias, frase) and re.search(validade, frase):
                 return False
-            if re.search(rf"{prazo}.*{dias}", frase):
+            if re.search(rf"{suprimento}.*{dias}", frase):
                 return False
         padrao = (
             rf"(?:{cobertura}|{duracao})[^.!?;]*{dias}"
