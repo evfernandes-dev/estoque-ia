@@ -191,7 +191,8 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         dias = numero + r"\s+dias?\b"
         cobertura = r"\b(?:autonomia|cobertura)\b"
         medicamento = re.escape(normalizar(dados["medicamento"]))
-        atual = rf"\bquantidade atual(?: de {medicamento})?\s+(?:e\s+)?"
+        quantidade = r"\bquantidade (?:atual|disponivel)\s+"
+        atual = rf"{quantidade}(?:(?:disponivel|de {medicamento})\s+)*(?:e\s+)?"
         estoque = r"\b(?:estoque|saldo)\b[^.!?;]*"
         duracao = rf"(?:{estoque}|{atual})\b(?:dura|durara|cobre|suficiente)\b"
         disponivel = r"\b(?:ha|temos|tem|existe|disponivel)\b"

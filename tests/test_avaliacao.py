@@ -56,6 +56,8 @@ def avaliar_consumo(nome, dados, texto):
     ("Insulina NPH", 3, "A autonomia da Insulina NPH é de 44 dias."),
     ("Insulina NPH", 3, "Há Insulina NPH suficiente para 44 dias de uso."),
     ("Insulina NPH", 3, "A quantidade atual de Insulina NPH é suficiente para 44 dias."),
+    ("Insulina NPH", 3, "A quantidade atual disponível de Insulina NPH cobre 44 dias."),
+    ("Insulina NPH", 3, "A quantidade atual de Insulina NPH disponível cobre 44 dias."),
     ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias até precisar de reposição."),
@@ -125,6 +127,7 @@ def test_autonomia_sem_dados_reprova():
     "Recomendo comprar Insulina NPH suficiente para 44 dias.",
     "A quantidade a comprar de Insulina NPH é suficiente para 44 dias.",
     "A quantidade atual do pedido de Insulina NPH é suficiente para 44 dias.",
+    "A quantidade atual disponível no pedido de Insulina NPH cobre 44 dias.",
     "A quantidade atual de Insulina NPH no pedido cobre 44 dias.",
     "Insulina NPH: pedido feito há 44 dias.",
 ])
