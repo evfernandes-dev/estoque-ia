@@ -75,6 +75,25 @@ def test_consumo_exige_media_unidade_e_periodo(conn, texto):
     assert not avaliar_consumo("Losartana", dados, texto)["fatos_ok"]
 
 
+@pytest.mark.parametrize("alteracao", [
+    {"meses": 2}, {"media_mensal": None}, {"medicamento": "Dipirona"}, {"ambiguo": True},
+])
+def test_consumo_exige_resultado_compativel(conn, alteracao):
+    dados = consumo_medio(conn, "Losartana", 3, HOJE)
+    texto = "Losartana: 39,7 unidades por mês nos últimos 3 meses."
+    assert not avaliar_consumo("Losartana", dados | alteracao, texto)["ok"]
+
+
+def test_autonomia_sem_dados_reprova():
+    assert not avaliar_consumo("Insulina NPH", None, "Insulina NPH: 44 dias.")["ok"]
+
+
+def test_validade_nao_e_autonomia(conn):
+    dados = consumo_medio(conn, "Insulina NPH", 3, HOJE)
+    texto = "Insulina NPH: validade em 44 dias."
+    assert not avaliar_consumo("Insulina NPH", dados, texto)["ok"]
+
+
 def test_ferramenta_e_fato_certos():
     r = pontuar(caso(), resposta(["itens_vencendo"], "Paracetamol vence em 16 dias"))
 
