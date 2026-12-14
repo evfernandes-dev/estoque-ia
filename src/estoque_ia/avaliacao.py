@@ -195,6 +195,7 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         atual = rf"{quantidade}(?:(?:disponivel|de {medicamento})\s+)*(?:e\s+)?"
         estoque = r"\b(?:estoque|saldo)\b[^.!?;]*"
         duracao = rf"(?:{estoque}|{atual})\b(?:dura|durara|cobre|suficiente)\b"
+        intervalo = rf"\s+(?:(?:por|para)\s+)?{dias}"
         disponivel = r"\b(?:ha|temos|tem|existe|disponivel)\b"
         suficiente = rf"{disponivel}[^.!?;]*\bsuficiente\s+(?:para|por)\s+"
         validade = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir)\b"
@@ -205,7 +206,7 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
             if re.search(rf"{suprimento}.*{dias}", frase):
                 return False
         padrao = (
-            rf"(?:{cobertura}|{duracao})[^.!?;]*{dias}"
+            rf"{cobertura}[^.!?;]*{dias}|{duracao}{intervalo}"
             rf"|{suficiente}{dias}|{dias}\s+de {cobertura}"
         )
     else:
