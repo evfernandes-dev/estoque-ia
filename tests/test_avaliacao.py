@@ -65,6 +65,8 @@ def test_consumo_com_dados_do_seed(conn, nome, meses, texto):
     "Losartana: 39,7 mg por mês nos últimos 3 meses.",
     "Losartana: 39,7 unidades por dia nos últimos 3 meses.",
     "Losartana: 39,7 unidades por mês nos últimos 2 meses.",
+    "Losartana nos próximos 3 meses: 39,7 unidades por mês.",
+    "Losartana: previsão de 39,7 unidades por mês em 3 meses.",
     "Losartana: 39,7 unidades por mês.",
     "Losartana nos últimos 3 meses: 50 unidades por mês, não 39,7 unidades por mês.",
     "Losartana nos últimos 3 meses: 50 unidades por mês ou 39,7 unidades por mês.",
