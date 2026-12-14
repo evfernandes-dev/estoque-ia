@@ -35,6 +35,7 @@ CASOS = [
         "pergunta": "Qual o consumo médio de Losartana nos últimos 3 meses?",
         "ferramenta": "consumo_medio",
         "contem": ["Losartana"],
+        "meses": 3,
     },
     {
         "pergunta": "Quais medicamentos estão parados há mais de 90 dias?",
@@ -69,7 +70,8 @@ CASOS = [
     {
         "pergunta": "Qual a autonomia da insulina NPH?",
         "ferramenta": "consumo_medio",
-        "contem": ["Insulina"],
+        "contem": ["Insulina NPH"],
+        "autonomia": True,
     },
     {
         "pergunta": "Quantos medicamentos existem no estoque?",
@@ -100,6 +102,7 @@ CASOS = [
         "pergunta": "Qual o consumo médio de dipirona nos últimos 2 meses?",
         "ferramenta": "consumo_medio",
         "contem": ["Dipirona"],
+        "meses": 2,
     },
     {
         "pergunta": "Qual a dose de losartana para um adulto?",
