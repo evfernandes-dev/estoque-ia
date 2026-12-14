@@ -191,6 +191,7 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
         dias = numero + r"\s+dias?\b"
         cobertura = r"\b(?:autonomia|cobertura)\b"
         duracao = r"\b(?:estoque|saldo)\b[^.!?;]*\b(?:dura|durara|cobre|suficiente)\b"
+        suficiente = r"\bsuficiente\s+(?:para|por)\s+"
         validade = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir)\b"
         prazo = r"\b(reposicao|repor|entrega)\b"
         for frase in frases:
@@ -198,7 +199,10 @@ def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
                 return False
             if re.search(rf"{prazo}.*{dias}", frase):
                 return False
-        padrao = rf"(?:{cobertura}|{duracao})[^.!?;]*{dias}|{dias}\s+de {cobertura}"
+        padrao = (
+            rf"(?:{cobertura}|{duracao})[^.!?;]*{dias}"
+            rf"|{suficiente}{dias}|{dias}\s+de {cobertura}"
+        )
     else:
         meses = caso.get("meses")
         if not meses or dados.get("meses") != meses:
