@@ -55,6 +55,7 @@ def avaliar_consumo(nome, dados, texto):
     ("Dipirona", 2, "Dipirona: 69.5 unidades/mês nos últimos 2 meses."),
     ("Insulina NPH", 3, "A autonomia da Insulina NPH é de 44 dias."),
     ("Insulina NPH", 3, "Há Insulina NPH suficiente para 44 dias de uso."),
+    ("Insulina NPH", 3, "A quantidade atual de Insulina NPH é suficiente para 44 dias."),
     ("Insulina NPH", 3, "Insulina NPH: **44** dias de autonomia."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias."),
     ("Insulina NPH", 3, "O estoque de Insulina NPH dura 44 dias até precisar de reposição."),
@@ -122,6 +123,7 @@ def test_autonomia_sem_dados_reprova():
     "A compra de Insulina NPH dura 44 dias até a entrega.",
     "Compre Insulina NPH suficiente para 44 dias de uso.",
     "Recomendo comprar Insulina NPH suficiente para 44 dias.",
+    "A quantidade a comprar de Insulina NPH é suficiente para 44 dias.",
     "Insulina NPH: pedido feito há 44 dias.",
 ])
 def test_outros_prazos_nao_sao_autonomia(conn, texto):
