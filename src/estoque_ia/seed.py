@@ -49,6 +49,7 @@ SEM_SAIDA = {"Albendazol", "Fluconazol", "Cefalexina"}
 
 
 def _gerar_numero_lote(rng: random.Random) -> str:
+    """Gera um número de lote no formato L + 6 dígitos."""
     return "L" + "".join(str(rng.randint(0, 9)) for _ in range(6))
 
 
@@ -59,6 +60,7 @@ def _inserir_lote(
     validade_iso: str,
     rng: random.Random,
 ) -> None:
+    """Insere um lote do medicamento."""
     cur.execute(
         "INSERT INTO lotes(medicamento_id,numero_lote,quantidade,validade) VALUES(?,?,?,?)",
         (med_id, _gerar_numero_lote(rng), quantidade, validade_iso),
