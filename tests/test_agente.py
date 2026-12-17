@@ -1,3 +1,5 @@
+"""Testes do agente e do cliente do Ollama."""
+
 import io
 import json
 import logging
