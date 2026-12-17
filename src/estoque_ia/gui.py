@@ -426,6 +426,7 @@ class Aplicativo:
         self._escrever(f"  {linha_ferramentas(chamadas)} · {segundos:.1f}s\n", "ferramenta")
 
     def _mostrar_detalhes(self) -> None:
+        """Abre os avisos e o trace da última resposta."""
         if not self.ultimo_trace and not self.ultimos_avisos:
             return
         linhas = [f"aviso: {aviso}" for aviso in self.ultimos_avisos]
@@ -437,11 +438,13 @@ class Aplicativo:
         )
 
     def _erro(self, mensagem: str) -> None:
+        """Mostra uma falha no chat."""
         self._escrever("falha\n", "rotulo_bot")
         self._escrever(mensagem + "\n\n", "erro")
         self.status.configure(text="falhou", fg=CORES["erro"])
 
     def _escrever(self, texto: str, tag: str) -> None:
+        """Acrescenta texto ao chat, que é somente leitura."""
         self.chat.configure(state="normal")
         self.chat.insert("end", texto, tag)
         self.chat.configure(state="disabled")
