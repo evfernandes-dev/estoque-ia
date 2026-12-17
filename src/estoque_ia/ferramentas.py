@@ -101,6 +101,7 @@ FERRAMENTAS = [
 
 def _hoje(h: date | None = None) -> date:
     # Injetar a data deixa os testes determinísticos; em produção usa hoje.
+    """Devolve a data informada ou a de hoje."""
     if h is None:
         return date.today()
     return h
