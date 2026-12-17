@@ -110,6 +110,7 @@ class Aplicativo:
         self._montar()
 
     def _montar(self) -> None:
+        """Monta a janela."""
         self.raiz.configure(bg=CORES["fundo"])
         self.raiz.grid_columnconfigure(0, weight=1)
         self.raiz.grid_rowconfigure(1, weight=1)
@@ -117,6 +118,7 @@ class Aplicativo:
         self._corpo()
 
     def _cabecalho(self) -> None:
+        """Cria o topo com o título."""
         topo = tk.Frame(self.raiz, bg=CORES["painel"], height=78)
         topo.grid(row=0, column=0, sticky="ew")
         topo.grid_columnconfigure(0, weight=1)
@@ -148,6 +150,7 @@ class Aplicativo:
         ).grid(row=0, column=1, rowspan=2, sticky="e", padx=20)
 
     def _corpo(self) -> None:
+        """Cria a área central."""
         corpo = tk.Frame(self.raiz, bg=CORES["fundo"])
         corpo.grid(row=1, column=0, sticky="nsew", padx=16, pady=12)
         corpo.grid_rowconfigure(0, weight=1)
@@ -157,6 +160,7 @@ class Aplicativo:
         self._rodape(corpo)
 
     def _sidebar(self, corpo: tk.Frame) -> None:
+        """Cria os atalhos de perguntas."""
         lado = tk.Frame(corpo, bg=CORES["painel"], width=220)
         lado.grid(row=0, column=0, sticky="ns", padx=(0, 12))
         lado.grid_propagate(False)
