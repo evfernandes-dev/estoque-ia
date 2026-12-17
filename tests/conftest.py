@@ -1,3 +1,5 @@
+"""Fixtures compartilhadas dos testes."""
+
 from datetime import date
 
 import pytest
