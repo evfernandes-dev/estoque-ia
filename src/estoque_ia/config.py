@@ -7,6 +7,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class Config:
+    """Parâmetros de execução do agente."""
     db_path: Path
     modelo: str
     ollama_base_url: str
