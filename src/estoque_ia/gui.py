@@ -387,6 +387,7 @@ class Aplicativo:
         self.entrada.focus_set()
 
     def _poll(self) -> None:
+        """Verifica a fila de resultados periodicamente."""
         try:
             while True:
                 self._resultado(self.fila.get_nowait())
@@ -395,6 +396,7 @@ class Aplicativo:
         self.raiz.after(120, self._poll)
 
     def _resultado(self, resultado: dict) -> None:
+        """Trata o que chegou da thread."""
         self.ultimo_trace = resultado.get("trace") or []
         self.ultimos_avisos = resultado.get("avisos") or []
         self._liberar()
@@ -404,6 +406,7 @@ class Aplicativo:
         self._bot(resultado)
 
     def _bot(self, resultado: dict) -> None:
+        """Mostra a resposta do agente."""
         self._escrever("estoque ia\n", "rotulo_bot")
         self._escrever(resultado["texto"].strip() + "\n", "bot")
         self._ferramenta(resultado["ferramentas"], resultado["segundos"])
@@ -417,6 +420,7 @@ class Aplicativo:
         )
 
     def _ferramenta(self, chamadas, segundos: float) -> None:
+        """Mostra as ferramentas usadas e o tempo."""
         if not chamadas:
             return
         self._escrever(f"  {linha_ferramentas(chamadas)} · {segundos:.1f}s\n", "ferramenta")
