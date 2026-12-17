@@ -1,3 +1,5 @@
+"""Testes da linha de comando."""
+
 from datetime import date
 
 import pytest
