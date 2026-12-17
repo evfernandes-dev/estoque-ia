@@ -344,6 +344,7 @@ class Aplicativo:
         self.status.grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
     def _enviar(self, pergunta: str | None = None) -> None:
+        """Envia a pergunta em uma thread para não travar a janela."""
         if self.ocupado:
             return
         texto = (pergunta if pergunta is not None else self.entrada.get()).strip()
@@ -359,10 +360,12 @@ class Aplicativo:
         ).start()
 
     def _usuario(self, texto: str) -> None:
+        """Mostra a pergunta no chat."""
         self._escrever("você\n", "rotulo_usuario")
         self._escrever(texto + "\n\n", "usuario")
 
     def _ocupar(self) -> None:
+        """Bloqueia os controles enquanto o modelo responde."""
         self.ocupado = True
         self.entrada.configure(state="disabled")
         self.botao.configure(state="disabled")
@@ -372,6 +375,7 @@ class Aplicativo:
         self.status.configure(text="consultando o modelo…", fg=CORES["destaque"])
 
     def _liberar(self) -> None:
+        """Reativa os controles."""
         self.ocupado = False
         self.entrada.configure(state="normal")
         self.botao.configure(state="normal")
