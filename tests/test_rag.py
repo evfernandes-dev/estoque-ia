@@ -1,3 +1,5 @@
+"""Testes da busca por similaridade, com embeddings falsos."""
+
 import json
 import math
 from urllib.error import URLError
