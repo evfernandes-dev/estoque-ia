@@ -98,6 +98,7 @@ class ClienteOllama:
     ) -> dict:
         # O Ollama não tem um campo "system" separado, então ele entra como
         # a primeira mensagem da conversa.
+        """Envia a conversa e as ferramentas ao Ollama e devolve a resposta."""
         mensagens = [{"role": "system", "content": system}, *messages]
 
         ferramentas = []
