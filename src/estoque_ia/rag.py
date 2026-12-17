@@ -60,6 +60,7 @@ def chunkar(texto: str) -> list[str]:
 
 
 def similaridade(a: list[float], b: list[float]) -> float:
+    """Similaridade de cosseno entre dois vetores; vetor nulo dá 0."""
     produto = sum(x * y for x, y in zip(a, b))
     norma_a = math.sqrt(sum(x * x for x in a))
     norma_b = math.sqrt(sum(y * y for y in b))
