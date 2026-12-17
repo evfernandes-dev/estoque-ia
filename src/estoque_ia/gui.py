@@ -98,6 +98,7 @@ def executar(pergunta: str, config: Config, fila: "queue.Queue") -> None:
 
 
 class Aplicativo:
+    """Janela de chat do Estoque IA feita com Tkinter."""
     def __init__(self, raiz: tk.Tk, config: Config) -> None:
         self.raiz = raiz
         self.config = config
