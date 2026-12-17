@@ -19,6 +19,7 @@ class Config:
 
 
 def _inteiro_positivo(nome: str, padrao: str) -> int:
+    """Lê uma variável de ambiente que precisa ser um inteiro maior que zero."""
     bruto = os.environ.get(nome, padrao)
     try:
         valor = int(bruto)
