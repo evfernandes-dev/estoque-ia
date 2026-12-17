@@ -1,3 +1,5 @@
+"""Interface de linha de comando do agente."""
+
 import argparse
 import logging
 import os
