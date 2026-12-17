@@ -215,6 +215,7 @@ def formatar_trace(trace: list[dict]) -> list[str]:
 
 
 def _decodificar_json(texto: str) -> Any:
+    """Decodifica o JSON; se não der, devolve o texto como veio."""
     try:
         return json.loads(texto)
     except (TypeError, json.JSONDecodeError):
