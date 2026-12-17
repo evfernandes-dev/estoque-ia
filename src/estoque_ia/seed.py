@@ -254,6 +254,7 @@ def popular(conn: sqlite3.Connection, hoje: date, semente: int = 42) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Cria o banco; só sobrescreve um arquivo existente com --force."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", default=None)
     parser.add_argument("--semente", type=int, default=42)
