@@ -1,3 +1,5 @@
+"""Popula o banco com dados fictícios para estudo e testes."""
+
 import argparse
 import random
 import sqlite3
