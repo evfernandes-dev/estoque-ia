@@ -223,6 +223,7 @@ def _decodificar_json(texto: str) -> Any:
 
 
 class Agente:
+    """Conduz a conversa entre o modelo e as ferramentas de estoque."""
     def __init__(
         self,
         conn: sqlite3.Connection,
