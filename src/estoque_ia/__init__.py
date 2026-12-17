@@ -1,3 +1,5 @@
+"""Agente local que responde perguntas sobre um estoque fictício de farmácia."""
+
 import logging
 
 __version__ = "3.6.0"
