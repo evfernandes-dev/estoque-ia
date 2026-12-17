@@ -61,6 +61,7 @@ class Resposta:
 
 
 class ClienteLLM(Protocol):
+    """Contrato mínimo que um cliente de modelo precisa cumprir."""
     def criar_mensagem(
         self,
         *,
