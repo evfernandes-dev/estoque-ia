@@ -30,10 +30,12 @@ logger = logging.getLogger(__name__)
 
 
 class ErroAgente(RuntimeError):
+    """Falha ao montar ou executar o agente."""
     pass
 
 
 class ErroClienteLLM(RuntimeError):
+    """Falha na comunicação com o modelo."""
     pass
 
 
