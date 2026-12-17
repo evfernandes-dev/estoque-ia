@@ -41,6 +41,7 @@ class ErroClienteLLM(RuntimeError):
 
 @dataclass
 class ChamadaFerramenta:
+    """Registro de uma ferramenta pedida pelo modelo e do seu resultado."""
     nome: str
     argumentos: dict
     erro: bool = False
@@ -49,6 +50,7 @@ class ChamadaFerramenta:
 
 @dataclass
 class Resposta:
+    """Resposta final do agente, com o trace e os avisos."""
     texto: str
     ferramentas_usadas: list[ChamadaFerramenta]
     iteracoes: int
