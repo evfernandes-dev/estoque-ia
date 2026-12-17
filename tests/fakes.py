@@ -1,3 +1,5 @@
+"""Modelo falso para testar sem precisar do Ollama."""
+
 class FakeOllama:
     """Simula o /api/chat do Ollama sem rede."""
 
