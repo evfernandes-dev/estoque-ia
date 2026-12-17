@@ -70,6 +70,7 @@ def similaridade(a: list[float], b: list[float]) -> float:
 
 
 def _embed_ollama(texto: str) -> list[float]:
+    """Gera o embedding do texto pelo Ollama, com cache em memória."""
     base = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
     modelo = os.environ.get("OLLAMA_EMBED_MODEL", "nomic-embed-text")
     chave = (base, modelo, texto)
