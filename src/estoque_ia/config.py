@@ -1,3 +1,5 @@
+"""Configuração lida das variáveis de ambiente."""
+
 import os
 from dataclasses import dataclass
 from pathlib import Path
