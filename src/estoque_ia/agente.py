@@ -74,6 +74,7 @@ class ClienteLLM(Protocol):
 
 
 class ClienteOllama:
+    """Cliente HTTP para o modelo rodando no Ollama."""
     def __init__(
         self,
         base_url: str = "http://localhost:11434",
