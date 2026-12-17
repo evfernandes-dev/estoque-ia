@@ -224,6 +224,7 @@ def montar_relatorio(dados_execucao: dict, resultados: list[dict]) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Roda os casos de avaliação e mostra o relatório."""
     parser = argparse.ArgumentParser(prog="estoque-ia-avaliacao")
     parser.add_argument("--modelo", help="modelo do Ollama (padrão: OLLAMA_MODEL)")
     parser.add_argument("--json", action="store_true", help="imprime os resultados em JSON")
