@@ -452,6 +452,7 @@ class Aplicativo:
 
 
 def main() -> int:
+    """Abre a janela e inicia o loop do Tkinter."""
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
