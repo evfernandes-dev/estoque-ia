@@ -34,6 +34,7 @@ def _resumo_chamada(chamada) -> str:
 def _imprimir_resposta(
     resposta, mostrar_ferramentas: bool, mostrar_trace: bool = False
 ) -> None:
+    """Imprime a resposta; avisos vão para o stderr."""
     print(resposta.texto)
 
     if resposta.incompleta:
