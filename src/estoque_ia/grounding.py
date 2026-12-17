@@ -17,6 +17,7 @@ _DATA_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 
 
 def _textos(dados: Any) -> list[str]:
+    """Junta todas as strings de uma estrutura aninhada."""
     if isinstance(dados, dict):
         textos: list[str] = []
         for valor in dados.values():
