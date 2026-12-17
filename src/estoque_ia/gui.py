@@ -216,6 +216,7 @@ class Aplicativo:
             ).grid(row=indice // 2, column=indice % 2, sticky="w", padx=2, pady=1)
 
     def _area_chat(self, corpo: tk.Frame) -> None:
+        """Cria a área de conversa."""
         quadro = tk.Frame(
             corpo,
             bg=CORES["chat"],
@@ -245,6 +246,7 @@ class Aplicativo:
         self._boas_vindas()
 
     def _tags(self) -> None:
+        """Define os estilos de texto do chat."""
         self.chat.tag_configure(
             "rotulo_usuario",
             foreground=CORES["destaque"],
@@ -268,6 +270,7 @@ class Aplicativo:
         )
 
     def _boas_vindas(self) -> None:
+        """Escreve a mensagem inicial."""
         self._escrever("estoque ia\n", "rotulo_bot")
         self._escrever(
             "Pergunte sobre o estoque da farmácia fictícia. "
@@ -276,6 +279,7 @@ class Aplicativo:
         )
 
     def _rodape(self, corpo: tk.Frame) -> None:
+        """Cria o campo de pergunta e os botões."""
         rodape = tk.Frame(corpo, bg=CORES["fundo"])
         rodape.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         rodape.grid_columnconfigure(0, weight=1)
