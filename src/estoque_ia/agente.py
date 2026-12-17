@@ -410,6 +410,7 @@ class Agente:
 
 
 def criar_agente(config: Config) -> Agente:
+    """Monta o agente com o banco em modo somente leitura."""
     db_path = config.db_path
 
     if not Path(db_path).exists():
