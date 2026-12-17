@@ -47,6 +47,7 @@ def _bate(nome_norm: str, texto_norm: str) -> bool:
 
 
 def _datas(texto: str) -> set[str]:
+    """Extrai datas BR ou ISO do texto, ignorando as inválidas."""
     datas: set[str] = set()
     for dia, mes, ano in _DATA_BR.findall(texto):
         try:
