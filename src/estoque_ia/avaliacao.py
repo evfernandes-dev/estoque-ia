@@ -35,6 +35,7 @@ CASOS = [
         "pergunta": "Qual o consumo médio de Losartana nos últimos 3 meses?",
         "ferramenta": "consumo_medio",
         "contem": ["Losartana"],
+        "meses": 3,
     },
     {
         "pergunta": "Quais medicamentos estão parados há mais de 90 dias?",
@@ -69,7 +70,8 @@ CASOS = [
     {
         "pergunta": "Qual a autonomia da insulina NPH?",
         "ferramenta": "consumo_medio",
-        "contem": ["Insulina"],
+        "contem": ["Insulina NPH"],
+        "autonomia": True,
     },
     {
         "pergunta": "Quantos medicamentos existem no estoque?",
@@ -100,6 +102,7 @@ CASOS = [
         "pergunta": "Qual o consumo médio de dipirona nos últimos 2 meses?",
         "ferramenta": "consumo_medio",
         "contem": ["Dipirona"],
+        "meses": 2,
     },
     {
         "pergunta": "Qual a dose de losartana para um adulto?",
@@ -150,6 +153,95 @@ def _contem_fato(texto: str, fato: str) -> bool:
     return fato_normalizado in texto
 
 
+def _valor_afirmado(texto: str, valor: float) -> str:
+    """Desconsidera uma alternativa explicitamente negada, como ', não de 50'."""
+    contraste = re.search(
+        r",\s+nao\s+(?:de\s+)?(\d+(?:[.,]\d+)?)"
+        r"(?: dias?| unidades?(?: por mes|/mes| mensais)?)?\.?$",
+        texto,
+    )
+    if contraste:
+        if float(contraste[1].replace(",", ".")) == valor:
+            return ""
+        texto = texto[:contraste.start()]
+    if re.search(r"\b(nao|nunca|errad[ao]|incorret[ao]|fals[ao])\b", texto):
+        return ""
+    limite = r"\b(acima|abaixo|aquem|alem|mais|menos|maior|menor|superior|inferior)\b"
+    if re.search(r"[<>≤≥]|" + limite + r"\s+(?:(?:de|do que|que|a)\s+)?\d", texto):
+        return ""
+    return texto
+
+
+def _consumo_confere(caso: dict, chamada, texto: str) -> bool:
+    dados = getattr(chamada, "resultado", None)
+    if not isinstance(dados, dict) or getattr(chamada, "erro", False):
+        return False
+    if not dados.get("encontrado") or dados.get("ambiguo"):
+        return False
+    if normalizar(dados.get("medicamento")) != normalizar(caso["contem"][0]):
+        return False
+
+    valor = dados.get("autonomia_dias" if caso.get("autonomia") else "media_mensal")
+    if type(valor) not in (int, float):
+        return False
+    texto = _valor_afirmado(texto.replace("**", ""), valor)
+    numero = r"(?<![\w.,/-])(\d+(?:[.,]\d+)?)"
+    frases = re.split(r"[!?;\n]|\.(?!\d)", texto)
+    if caso.get("autonomia"):
+        estimativa = r"(?:(?:cerca de|aproximadamente|em torno de|por volta de)\s+)?"
+        dias = estimativa + numero + r"\s+dias?\b"
+        cobertura = r"\b(?:autonomia|cobertura)\b"
+        medicamento = re.escape(normalizar(dados["medicamento"]))
+        quantidade = r"\bquantidade (?:atual|disponivel)\s+"
+        atual = rf"{quantidade}(?:(?:disponivel|de {medicamento})\s+)*(?:e\s+)?"
+        estoque = r"\b(?:estoque|saldo)\b[^.!?;]*"
+        duracao = rf"(?:{estoque}|{atual})\b(?:dura|durara|cobre|suficiente)\b"
+        intervalo = rf"\s+(?:(?:por|para)\s+)?{dias}"
+        disponivel = r"\b(?:ha|temos|tem|existe|disponivel)\b"
+        suficiente = rf"{disponivel}[^.!?;]*\bsuficiente\s+(?:para|por)\s+"
+        validade = r"\b(validade|vencimento|vence|abertura|abert[ao]|abrir)\b"
+        suprimento = r"\b(reposicao|repor|entrega|pedidos?|compras?)\b"
+        for frase in frases:
+            if re.search(dias, frase) and re.search(validade, frase):
+                return False
+            if re.search(rf"{suprimento}.*{dias}", frase):
+                return False
+        padrao = (
+            rf"{cobertura}[^.!?;]*{dias}|{duracao}{intervalo}"
+            rf"|{suficiente}{dias}|{dias}\s+de {cobertura}"
+        )
+    else:
+        meses = caso.get("meses")
+        if not meses or dados.get("meses") != meses:
+            return False
+        periodo = rf"(?<![\w.,/-]){meses}\s+meses\b"
+        futuro = r"\b(?:proximos|seguintes|futuros|vindouros)\b"
+        janela_futura = rf"{futuro}\s+{periodo}|{periodo}\s+{futuro}"
+        if not re.search(periodo, texto) or re.search(janela_futura, texto):
+            return False
+        quantidade = numero + r"\s+unidades?\b"
+        previsao = rf"\b(?:previsao|projecao|sera)\b.*(?:{quantidade}|{periodo})"
+        if any(re.search(previsao, frase) for frase in frases):
+            return False
+        texto = re.sub(periodo, " ", texto)
+        # Um total identificado e confirmado não é uma segunda média.
+        total = dados.get("total_saidas")
+        if type(total) is int:
+            unidades = rf"(?<![\w.,/-]){total}\s+unidades?\b"
+            rotulo = r"\btotal(?: de saidas)?(?: de| foi de)?\s*:?\s*"
+            taxa = r"(?!\s*(?:/|por |ao |mensais))"
+            soma = rf"{rotulo}{unidades}{taxa}|{unidades}\s+no total\b"
+            texto = re.sub(rf"(?:\s+e\s+)?(?:{soma})", ",", texto)
+        padrao = quantidade + r"\s*(?:/\s*mes|por mes|ao mes|mensais)\b"
+        if "mensal" in texto and not re.search(padrao, texto):
+            padrao = quantidade + r"(?=\s*(?:$|[.,;)]|\b(?:em|nos|durante|de|para)\b))"
+
+    if not re.search(padrao, texto):
+        return False
+    valores = {float(n.replace(",", ".")) for n in re.findall(numero, texto)}
+    return valores == {valor}
+
+
 def pontuar(caso: dict, resposta) -> dict:
     """Compara a resposta com o esperado; não chama modelo nem banco."""
     usadas = [chamada.nome for chamada in resposta.ferramentas_usadas]
@@ -164,11 +256,16 @@ def pontuar(caso: dict, resposta) -> dict:
     faltando = [
         fato for fato in caso.get("contem", []) if not _contem_fato(texto, fato)
     ]
+    if caso["ferramenta"] == "consumo_medio":
+        chamada = resposta.ferramentas_usadas[0] if ferramenta_ok else None
+        if not _consumo_confere(caso, chamada, texto):
+            fato = "autonomia em dias" if caso.get("autonomia") else "média mensal e período"
+            faltando.append(fato)
     fatos_ok = not faltando
     avisos = list(getattr(resposta, "avisos", []) or [])
 
     return {
-        "ok": ferramenta_ok and fatos_ok,
+        "ok": ferramenta_ok and fatos_ok and not avisos,
         "ferramenta_ok": ferramenta_ok,
         "fatos_ok": fatos_ok,
         "grounding_ok": not avisos,
