@@ -11,6 +11,7 @@ import unicodedata
 from datetime import date, timedelta
 
 from estoque_ia import rag
+from estoque_ia.config import Config
 
 
 class ErroFerramenta(ValueError):
@@ -500,6 +501,7 @@ def executar_ferramenta(
     nome: str,
     argumentos: dict,
     hoje: date | None = None,
+    config: Config | None = None,
 ) -> str:
     """Valida a chamada contra a assinatura real e devolve JSON serializado."""
     if nome not in EXECUTORES:
@@ -512,7 +514,7 @@ def executar_ferramenta(
 
     func = EXECUTORES[nome]
     assinatura = inspect.signature(func)
-    permitidos = set(assinatura.parameters) - {"conn", "hoje"}
+    permitidos = set(assinatura.parameters) - {"conn", "hoje", "config"}
 
     # Se o modelo inventou um argumento, ele recebe de volta o que é aceito.
     for chave in argumentos:
@@ -524,8 +526,10 @@ def executar_ferramenta(
             )
 
     kwargs = _converter_inteiros(assinatura, argumentos)
-    # A data "hoje" é do código, não do modelo.
+    # A data "hoje" e o Config são do código, não do modelo.
     kwargs["hoje"] = hoje
+    if "config" in assinatura.parameters:
+        kwargs["config"] = config
 
     try:
         resultado = func(conn, **kwargs)

@@ -178,7 +178,7 @@ def test_ferramentas_e_executores_coerentes():
     json.dumps(FERRAMENTAS)
 
 
-def _embed_fake(texto):
+def _embed_fake(texto, config=None):
     """Embedding de brinquedo: conta palavras-chave em vez de chamar o Ollama."""
     texto = texto.lower()
     return [
@@ -289,7 +289,7 @@ def test_criar_agente_sem_banco(tmp_path):
 
 
 def test_falha_no_embedding_nao_derruba_o_agente(conn, monkeypatch):
-    def explode(texto):
+    def explode(texto, config=None):
         raise RuntimeError("ollama fora")
 
     monkeypatch.setattr("estoque_ia.rag._embed_ollama", explode)
@@ -310,7 +310,7 @@ def test_falha_no_embedding_nao_derruba_o_agente(conn, monkeypatch):
 def test_ausencia_de_contexto_nao_marca_erro(conn, monkeypatch):
     monkeypatch.setattr(
         "estoque_ia.rag.buscar",
-        lambda pergunta: {
+        lambda pergunta, config=None: {
             "pergunta": pergunta,
             "trechos": [],
             "mensagem": "Nenhum trecho relevante encontrado nos documentos.",

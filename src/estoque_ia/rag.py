@@ -7,9 +7,11 @@ responder com base em texto, e não só com SQL.
 
 import json
 import math
-import os
+from functools import partial
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+from estoque_ia.config import Config, carregar_config
 
 DOCUMENTOS = {
     "armazenamento": (
@@ -69,10 +71,10 @@ def similaridade(a: list[float], b: list[float]) -> float:
     return produto / (norma_a * norma_b)
 
 
-def _embed_ollama(texto: str) -> list[float]:
+def _embed_ollama(texto: str, config: Config | None = None) -> list[float]:
     """Gera o embedding do texto pelo Ollama, com cache em memória."""
-    base = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
-    modelo = os.environ.get("OLLAMA_EMBED_MODEL", "nomic-embed-text")
+    config = config or carregar_config()
+    base, modelo = config.ollama_base_url, config.modelo_embedding
     chave = (base, modelo, texto)
     if chave in _CACHE:
         return _CACHE[chave]
@@ -84,10 +86,9 @@ def _embed_ollama(texto: str) -> list[float]:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    timeout = float(os.environ.get("OLLAMA_TIMEOUT", "120"))
 
     try:
-        with urlopen(requisicao, timeout=timeout) as resposta:
+        with urlopen(requisicao, timeout=config.timeout) as resposta:
             vetor = json.loads(resposta.read().decode("utf-8"))["embedding"]
     except (HTTPError, URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"Falha ao gerar embedding: {exc}") from exc
@@ -101,9 +102,10 @@ def buscar(
     k: int = 2,
     embed=None,
     limiar: float = LIMIAR_RELEVANCIA,
+    config: Config | None = None,
 ) -> dict:
     """Embeda a pergunta e devolve até k trechos com score >= limiar."""
-    embed = embed or _embed_ollama
+    embed = embed or partial(_embed_ollama, config=config)
     consulta = embed(pergunta)
 
     trechos = []
@@ -133,8 +135,10 @@ def buscar(
     return {"pergunta": pergunta, "trechos": trechos}
 
 
-def buscar_documento(conn=None, pergunta: str = "", hoje=None) -> dict:
+def buscar_documento(
+    conn=None, pergunta: str = "", hoje=None, config: Config | None = None
+) -> dict:
     """Ferramenta do modelo; `conn` e `hoje` existem só para o registro padrão."""
     if not isinstance(pergunta, str) or not pergunta.strip():
         raise ValueError("pergunta nao pode estar vazia")
-    return buscar(pergunta.strip())
+    return buscar(pergunta.strip(), config=config)

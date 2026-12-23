@@ -16,6 +16,7 @@ class Config:
     temperatura: float = 0.0
     max_tokens: int = 1024
     num_ctx: int = 4096
+    modelo_embedding: str = "nomic-embed-text"
 
 
 def _inteiro_positivo(nome: str, padrao: str) -> int:
@@ -38,6 +39,10 @@ def carregar_config() -> Config:
     modelo = os.environ.get("OLLAMA_MODEL", "qwen2.5:7b").strip()
     if not modelo:
         modelo = "qwen2.5:7b"
+
+    modelo_embedding = os.environ.get("OLLAMA_EMBED_MODEL", "").strip()
+    if not modelo_embedding:
+        modelo_embedding = "nomic-embed-text"
 
     ollama_base_url = (
         os.environ.get(
@@ -80,4 +85,5 @@ def carregar_config() -> Config:
         temperatura=temperatura,
         max_tokens=max_tokens,
         num_ctx=num_ctx,
+        modelo_embedding=modelo_embedding,
     )

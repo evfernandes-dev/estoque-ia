@@ -107,6 +107,14 @@ def test_max_tokens_e_num_ctx_sobrescritos(monkeypatch):
     assert config.num_ctx == 8192
 
 
+def test_modelo_de_embedding_padrao_e_sobrescrito(monkeypatch):
+    monkeypatch.delenv("OLLAMA_EMBED_MODEL", raising=False)
+    assert carregar_config().modelo_embedding == "nomic-embed-text"
+
+    monkeypatch.setenv("OLLAMA_EMBED_MODEL", "outro-embed")
+    assert carregar_config().modelo_embedding == "outro-embed"
+
+
 def test_max_tokens_zero_gera_valueerror(monkeypatch):
     monkeypatch.setenv("MAX_TOKENS", "0")
 

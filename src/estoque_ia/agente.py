@@ -232,6 +232,7 @@ class Agente:
         max_iteracoes: int = 5,
         hoje: date | None = None,
         max_tokens: int = 1024,
+        config: Config | None = None,
     ) -> None:
         self.conn = conn
         self.cliente = cliente
@@ -239,6 +240,7 @@ class Agente:
         self.max_iteracoes = max_iteracoes
         self.hoje = hoje if hoje is not None else date.today()
         self.max_tokens = max_tokens
+        self.config = config  # repassado para o RAG, que também fala com o Ollama
 
     def _executar_chamada(
         self,
@@ -254,6 +256,7 @@ class Agente:
                 nome or "",
                 argumentos,
                 hoje=self.hoje,
+                config=self.config,
             )
             return resultado, _decodificar_json(resultado), False
         except Exception as exc:
@@ -431,4 +434,5 @@ def criar_agente(config: Config) -> Agente:
         modelo=config.modelo,
         max_iteracoes=config.max_iteracoes,
         max_tokens=config.max_tokens,
+        config=config,
     )

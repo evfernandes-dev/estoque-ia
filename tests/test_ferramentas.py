@@ -681,7 +681,7 @@ def test_hoje_padrao_nao_erro(conn):
 def test_buscar_documento_sem_contexto_e_resultado_normal(conn, monkeypatch):
     monkeypatch.setattr(
         "estoque_ia.rag.buscar",
-        lambda pergunta: {
+        lambda pergunta, config=None: {
             "pergunta": pergunta,
             "trechos": [],
             "mensagem": "Nenhum trecho relevante encontrado nos documentos.",

@@ -7,6 +7,10 @@ from urllib.error import URLError
 import pytest
 
 from estoque_ia import rag
+from estoque_ia.agente import criar_agente
+from estoque_ia.config import Config
+from estoque_ia.db import conectar, criar_schema
+from tests.fakes import FakeOllama, resposta_ferramenta, resposta_texto
 
 
 def embed_fake(texto):
@@ -117,7 +121,7 @@ def test_buscar_documento_sem_contexto_nao_e_erro(monkeypatch):
     monkeypatch.setattr(
         rag,
         "buscar",
-        lambda pergunta: {
+        lambda pergunta, config=None: {
             "pergunta": pergunta,
             "trechos": [],
             "mensagem": "Nenhum trecho relevante encontrado nos documentos.",
@@ -174,6 +178,39 @@ def test_embed_ollama_json_invalido_vira_runtimeerror(monkeypatch):
 
     with pytest.raises(RuntimeError):
         rag._embed_ollama("texto-json-invalido")
+
+
+def test_embedding_usa_o_config_do_agente_e_nao_o_ambiente(tmp_path, monkeypatch):
+    rag._CACHE.clear()
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://do-ambiente:1")
+    monkeypatch.setenv("OLLAMA_EMBED_MODEL", "embed-do-ambiente")
+    monkeypatch.setenv("OLLAMA_TIMEOUT", "1")
+    pedidos = []
+
+    def fake_urlopen(request, timeout):
+        pedidos.append((request.full_url, json.loads(request.data)["model"], timeout))
+        return RespostaFake(b'{"embedding": [1.0]}')
+
+    monkeypatch.setattr("estoque_ia.rag.urlopen", fake_urlopen)
+    config = Config(
+        db_path=tmp_path / "t.db",
+        modelo="m",
+        ollama_base_url="http://do-config:11434",
+        max_iteracoes=2,
+        timeout=45,
+        modelo_embedding="embed-do-config",
+    )
+    with conectar(config.db_path) as conexao:
+        criar_schema(conexao)
+    agente = criar_agente(config)
+    agente.cliente = FakeOllama(
+        [resposta_ferramenta("buscar_documento", {"pergunta": "insulina"}), resposta_texto("ok")]
+    )
+
+    agente.perguntar("Onde guardo a insulina?")
+    agente.conn.close()
+
+    assert set(pedidos) == {("http://do-config:11434/api/embeddings", "embed-do-config", 45)}
 
 
 def test_embed_ollama_reaproveita_cache(monkeypatch):

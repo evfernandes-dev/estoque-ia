@@ -166,8 +166,6 @@ por texto, não por comparação estruturada com o banco. O relatório também t
 - O RAG tem três documentos e usa um limiar provisório de similaridade (`0.67`).
   Abaixo dele, devolve lista vazia com uma mensagem. O valor depende do modelo de
   embedding e precisa ser recalibrado se `OLLAMA_EMBED_MODEL` mudar.
-- O RAG lê `OLLAMA_BASE_URL`, `OLLAMA_TIMEOUT` e `OLLAMA_EMBED_MODEL` direto do
-  ambiente; o `Config` cobre o chat, mas não repassa esses valores ao RAG.
 - O banco é sintético: o saldo inicial do seed é uma simplificação para fechar o
   ledger, não um histórico real de compras.
 - Um score alto indica semelhança com o texto, não autorização para responder
