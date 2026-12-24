@@ -1,0 +1,45 @@
+name: avaliacao
+
+# Faz as 20 perguntas para o modelo de verdade. É lenta (só CPU), então só roda
+# quando alguém manda, na aba Actions. O relatório sai como artefato da execução.
+on:
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: Modelo do Ollama
+        default: qwen2.5:7b
+
+permissions:
+  contents: read
+
+jobs:
+  avaliar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      OLLAMA_MODEL: ${{ inputs.modelo }}
+      # Sem GPU a resposta demora; o limite maior evita contar lentidão como erro do modelo.
+      OLLAMA_TIMEOUT: "900"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instala o projeto e cria o banco fictício
+        run: |
+          pip install -e .
+          python -m estoque_ia.seed --force
+      - name: Instala o Ollama e baixa os modelos
+        run: |
+          curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION=0.40.23 sh
+          curl -fsS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:11434/api/version
+          ollama pull "$OLLAMA_MODEL"
+          ollama pull nomic-embed-text
+          ollama list
+      - name: Avalia
+        # Pergunta errada faz parte do resultado; o passo só falha se não houver relatório.
+        run: python -u -m estoque_ia.avaliacao --salvar avaliacao.json || test -s avaliacao.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avaliacao
+          path: avaliacao.json
